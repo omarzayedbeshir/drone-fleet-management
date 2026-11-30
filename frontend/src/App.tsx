@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, language, setLanguage } from './locales';
 import { useEffect, useState, type FormEvent } from 'react';
 import { OrganisationAdmin, UserAdmin, InvitationForm } from './Administration';
 import { Reports } from './Reports';
@@ -83,6 +83,7 @@ export function App() {
         <div className="brand"><span className="brand-mark" aria-hidden="true">{t("a_86f7e43")}<span>{t("text_a979ef1")}</span></span><h1>{t("aerosync_0dc2c0e")}</h1></div>
         <span className="header-label">{t("fleet_operations_5b19322")}</span>
         <span className="header-context">{user ? roles[user.role].label : t("workspace_access_9973694")}</span>
+        <LanguageSwitch />
       </header>
       {invitation ? <InvitationForm token={invitation} done={() => { window.history.replaceState(null, '', window.location.pathname + window.location.search); setInvitation(null); setRetry(value => value + 1); }} /> : loading ? <p role="status">{t("checking_your_session_81e98cb")}</p> : initialError ? (
         <section className="panel" aria-label={t("connection_problem_15f9f19")}>
@@ -94,6 +95,11 @@ export function App() {
       )}
     </main>
   );
+}
+
+export function LanguageSwitch() {
+  const next = language() === 'ar' ? 'en' : 'ar';
+  return <button type="button" className="secondary language-switch" lang={next} onClick={() => setLanguage(next)}>{next === 'ar' ? 'العربية' : 'English'}</button>;
 }
 
 function Login({ notice, signedIn }: { notice: string; signedIn: (user: User) => void }) {
