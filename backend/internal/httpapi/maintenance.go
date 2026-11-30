@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/audit"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
-	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
 )
 
 type maintenanceAlert struct {
