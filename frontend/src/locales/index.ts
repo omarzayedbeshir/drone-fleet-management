@@ -19,6 +19,8 @@ let current: Language = storedLanguage();
 
 export function language(): Language { return current; }
 
+export function dateLocale(value: Language = current): string | undefined { return value === 'ar' ? 'ar-u-nu-latn' : undefined; }
+
 export function direction(value: Language = current): 'rtl' | 'ltr' { return value === 'ar' ? 'rtl' : 'ltr'; }
 
 export function applyLanguage(root: HTMLElement = document.documentElement): void {

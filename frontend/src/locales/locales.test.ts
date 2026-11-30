@@ -113,3 +113,19 @@ describe('language selection', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('dates follow the interface language', () => {
+  afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); });
+
+  it('uses Arabic month names with Latin digits in Arabic', async () => {
+    const locales = await load('ar');
+    const text = new Intl.DateTimeFormat(locales.dateLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date('2026-12-01T00:00:00Z'));
+    expect(text).toContain('ديسمبر');
+    expect(text).toContain('2026');
+  });
+
+  it('keeps the browser default in English', async () => {
+    const locales = await load('en');
+    expect(locales.dateLocale()).toBeUndefined();
+  });
+});

@@ -1,9 +1,9 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useState } from 'react';
 import { connectorApi, type ConnectorView } from './connectors';
 
 const states = { pending: t("waiting_to_start_0bc8a5b"), starting: t("connecting_c1f3b71"), running: t("running_73989d9"), retrying: t("retrying_fabe33d"), completed: t("recording_completed_1532dff"), failed: t("needs_attention_a126722"), stopped: t("supervisor_unavailable_2fa5be0"), disabled: t("disabled_f4f4473") };
-function timestamp(value?: string | null) { return !value || value.startsWith('0001-') ? t("not_reported_98e8568") : new Date(value).toLocaleString(); }
+function timestamp(value?: string | null) { return !value || value.startsWith('0001-') ? t("not_reported_98e8568") : new Date(value).toLocaleString(dateLocale()); }
 export function ConnectorPanel({ droneId, canManage }: { droneId: string; canManage: boolean }) {
   const [view, setView] = useState<ConnectorView | null>(null);
   const [profile, setProfile] = useState('');

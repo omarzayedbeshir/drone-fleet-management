@@ -418,5 +418,6 @@ export const ar: Record<keyof typeof en, string> = {
   "cancel_mission_at": "إلغاء المهمة في {location}",
   "field_length": "يجب أن يحتوي {field} على 1 إلى 200 حرف.",
   "field_controls": "لا يمكن أن يحتوي {field} على أحرف تحكم.",
-  "audit_export_failed": "تعذّر تنزيل سجل التدقيق."
+  "audit_export_failed": "تعذّر تنزيل سجل التدقيق.",
+  "question_limit_resets": " يُعاد التعيين في {time} (بالتوقيت المحلي)."
 };

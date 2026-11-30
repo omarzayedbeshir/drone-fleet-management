@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { BatteryCycles } from './BatteryCycles';
 import { ConnectorPanel } from './ConnectorPanel';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ function message(error: unknown) { return error instanceof Error ? error.message
 function date(value: string | null) {
   if (!value) return t("no_telemetry_yet_2608da4");
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? 'Unknown' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+  return Number.isNaN(parsed.getTime()) ? t("unknown_bc7819b") : new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
 }
 function Status({ value }: { value: DroneStatus }) {
   return <span className={`status-badge status-${value}`}>{statusLabels[value]}</span>;
