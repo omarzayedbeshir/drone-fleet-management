@@ -55,3 +55,27 @@ it('schedules, edits, and cancels a mission from the manager workspace', async (
   await actor.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
   expect(await screen.findByRole('cell', { name: 'Cancelled' })).toBeInTheDocument();
 });
+
+it('selects an alternative and displays a grounding conflict detected when saving', async () => {
+ const actor = userEvent.setup();
+ vi.stubGlobal('fetch', vi.fn(async (path: string, request?: RequestInit) => {
+  if (path.endsWith('/auth/me')) return Response.json({ user: { id: 'manager', name: 'Manager', email: 'manager@example.test', role: 'fleet_manager', organisation_id: 'org' } });
+  if (path.includes('/drones?')) return Response.json({ drones: [], pagination: { has_more: false } });
+  if (path.endsWith('/assignment-options')) return Response.json({ drones: [{ id: 'first', name: 'First aircraft', eligible: true }, { id: 'second', name: 'Second aircraft', eligible: true }], pilots: [{ id: 'pilot', name: 'Pilot', eligible: true }] });
+  if (path.includes('/missions?')) return Response.json({ missions: [], pagination: { has_more: false } });
+  if (path.includes('/missions/alternatives?')) { expect(path).toContain('drone_id=first'); return Response.json({ drones: [{ id: 'second', name: 'Second aircraft', eligible: true }], pilot_available: true }); }
+  if (path.endsWith('/missions') && request?.method === 'POST') { expect(JSON.parse(String(request.body)).drone_id).toBe('second'); return Response.json({ error: 'Grounded drones cannot be scheduled' }, { status: 409 }); }
+  throw new Error(`Unexpected request ${path}`);
+ }));
+ render(<App />); await actor.click(await screen.findByRole('button', { name: 'Missions' }));
+ await screen.findByText('No missions to show.'); await actor.click(screen.getByRole('button', { name: 'Schedule mission' }));
+ await actor.selectOptions(screen.getByLabelText('Aircraft'), 'first'); await actor.selectOptions(screen.getByLabelText('Pilot'), 'pilot');
+ await actor.type(screen.getByLabelText('Location'), 'Survey field');
+ fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '2026-11-27T09:00' } });
+ fireEvent.change(screen.getByLabelText('End time'), { target: { value: '2026-11-27T10:00' } });
+ await actor.click(screen.getByRole('button', { name: 'Find alternate aircraft' }));
+ await actor.click(await screen.findByRole('button', { name: 'Second aircraft' }));
+ expect(screen.getByLabelText('Aircraft')).toHaveValue('second');
+ await actor.click(screen.getByRole('button', { name: 'Schedule mission' }));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Grounded drones cannot be scheduled');
+});

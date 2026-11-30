@@ -178,7 +178,15 @@ func TestTelemetryIntegration(t *testing.T) {
 			t.Fatalf("inconsistent projection: %d %d %s %s", gotSeconds, gotCycles, gotAt, gotStatus)
 		}
 	}
-	assertProjection(300, 5, base.Add(2*time.Minute), "in_mission")
+	// Maintenance grounding takes precedence over the reported flight status.
+	assertProjection(300, 5, base.Add(2*time.Minute), "grounded")
+	var activeFaults []string
+	if err := pool.QueryRow(ctx, `SELECT array_agg(code ORDER BY code) FROM maintenance_alerts WHERE drone_id=$1 AND resolved_at IS NULL`, id).Scan(&activeFaults); err != nil || len(activeFaults) != 1 || activeFaults[0] != "fault:BATTERY" {
+		t.Fatalf("late telemetry changed current maintenance faults: %v (%v)", activeFaults, err)
+	}
+	if decode(latest).Sample.Status != "in_mission" {
+		t.Fatal("maintenance overwrote historical reported status")
+	}
 	exec(`UPDATE drones SET status='grounded' WHERE id=$1`, id)
 	grounded := request("POST", id, "", body("four", base.Add(3*time.Minute), 400, 6, nil), manager)
 	status(grounded, 201)
@@ -253,13 +261,14 @@ func TestTelemetryIntegration(t *testing.T) {
 	assertProjection(600, 8, base.Add(5*time.Minute), "grounded")
 	status(request("POST", id, "", body("csv-one", base.Add(6*time.Minute), 700, 9, map[string]any{"source": "csv"}), manager), 201)
 	// Operational history prevents registry removal; audit and deletion roll back.
+	auditsBeforeDelete := count("audit_events")
 	deleteRequest := httptest.NewRequest("DELETE", "/api/v1/drones/"+id, nil)
 	deleteRequest.Header.Set("Origin", "http://localhost:5173")
 	deleteRequest.AddCookie(manager)
 	deleted := httptest.NewRecorder()
 	handler.ServeHTTP(deleted, deleteRequest)
 	status(deleted, 409)
-	if count("audit_events") != 0 {
+	if count("audit_events") != auditsBeforeDelete {
 		t.Fatal("failed deletion wrote an audit event")
 	}
 	for _, table := range []string{"telemetry_samples", "telemetry_receipts", "telemetry_rejections"} {

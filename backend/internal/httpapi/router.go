@@ -64,6 +64,9 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 	if config.AuditHistory != nil {
 		registerAuditHistory(mux, a, config.AuditHistory)
 	}
+	if config.Maintenance != nil {
+		registerMaintenance(mux, a, config.Maintenance)
+	}
 	if config.Missions != nil {
 		registerMissions(mux, a, config.Missions)
 	}

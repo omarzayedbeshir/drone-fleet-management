@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/missions"
@@ -16,6 +17,7 @@ type missionHandler struct{ store missions.Store }
 func registerMissions(mux *http.ServeMux, a *authHandler, store missions.Store) {
 	m := missionHandler{store: store}
 	roles := []auth.Role{auth.FleetManager, auth.Pilot}
+	mux.HandleFunc("GET /api/v1/missions/alternatives", a.authenticated(m.alternatives, roles...))
 	mux.HandleFunc("GET /api/v1/missions", a.authenticated(m.list, roles...))
 	mux.HandleFunc("GET /api/v1/missions/assignment-options", a.authenticated(m.options, roles...))
 	mux.HandleFunc("POST /api/v1/missions", a.sameOrigin(a.authenticated(m.save, roles...)))
@@ -125,4 +127,44 @@ func missionError(w http.ResponseWriter, err error) {
 		status = http.StatusBadRequest
 	}
 	writeError(w, status, domainError.Error())
+}
+
+func (m missionHandler) alternatives(w http.ResponseWriter, r *http.Request) {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeError(w, 400, "Invalid query")
+		return
+	}
+	for key, values := range q {
+		if len(values) != 1 || (key != "drone_id" && key != "pilot_id" && key != "mission_id" && key != "starts_at" && key != "ends_at") {
+			writeError(w, 400, "Unsupported or repeated query parameter")
+			return
+		}
+	}
+	starts, err := time.Parse(time.RFC3339Nano, q.Get("starts_at"))
+	if err != nil {
+		writeError(w, 400, "starts_at must be RFC3339")
+		return
+	}
+	ends, err := time.Parse(time.RFC3339Nano, q.Get("ends_at"))
+	if err != nil {
+		writeError(w, 400, "ends_at must be RFC3339")
+		return
+	}
+	input := missions.AlternativeRequest{DroneID: q.Get("drone_id"), PilotID: q.Get("pilot_id"), MissionID: q.Get("mission_id"), StartsAt: starts, EndsAt: ends}
+	if err := input.Validate(); err != nil {
+		writeError(w, 400, err.Error())
+		return
+	}
+	store, ok := m.store.(missions.AlternativeStore)
+	if !ok {
+		writeError(w, 503, "Suggestions are unavailable")
+		return
+	}
+	result, err := store.Alternatives(r.Context(), currentUser(r), input)
+	if err != nil {
+		missionError(w, err)
+		return
+	}
+	writeJSON(w, 200, result)
 }

@@ -1304,6 +1304,350 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/drones/{id}/maintenance:
+    get:
+      operationId: getDroneMaintenance
+      tags:
+      - Maintenance
+      summary: Read owned-drone condition, issue and service history
+      description: Read owned-drone condition, issue and service history
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+        description: Offset for each history array; 100 records per page.
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceOverview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/drones/{id}/maintenance/threshold:
+    put:
+      operationId: setMaintenanceThreshold
+      tags:
+      - Maintenance
+      summary: Set the absolute cumulative flight-seconds service threshold; null disables
+        it
+      description: Set the absolute cumulative flight-seconds service threshold; null
+        disables it
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Successful operation
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '409':
+          description: Active critical conditions prevent release, or a related record
+            changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceThreshold'
+  /api/v1/drones/{id}/maintenance/issues:
+    post:
+      operationId: reportMaintenanceIssue
+      tags:
+      - Maintenance
+      summary: Report an issue; critical reports ground the aircraft atomically
+      description: Report an issue; critical reports ground the aircraft atomically
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '409':
+          description: Active critical conditions prevent release, or a related record
+            changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceIssueInput'
+  /api/v1/drones/{id}/maintenance/services:
+    post:
+      operationId: recordMaintenanceService
+      tags:
+      - Maintenance
+      summary: Record immutable service history, resolve selected issues, and optionally
+        release grounding; unresolved critical conditions block release
+      description: Record immutable service history, resolve selected issues, and optionally
+        release grounding; unresolved critical conditions block release
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '409':
+          description: Active critical conditions prevent release, or a related record
+            changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceServiceInput'
+  /api/v1/maintenance/notifications:
+    get:
+      operationId: listMaintenanceNotifications
+      tags:
+      - Maintenance
+      summary: Read the authenticated user inbox; notifications are durable in-app deliveries
+      description: Read the authenticated user inbox; notifications are durable in-app
+        deliveries
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      - maintenance_technician
+      parameters:
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+        description: Offset for each history array; 100 records per page.
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - notifications
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MaintenanceNotification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/maintenance/notifications/{id}/read:
+    post:
+      operationId: readMaintenanceNotification
+      tags:
+      - Maintenance
+      summary: Mark an owned notification read idempotently; reading is separate from
+        critical-alert acknowledgement
+      description: Mark an owned notification read idempotently; reading is separate
+        from critical-alert acknowledgement
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Successful operation
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '409':
+          description: Active critical conditions prevent release, or a related record
+            changed.
+  /api/v1/missions/alternatives:
+    get:
+      operationId: suggestAlternateAircraft
+      tags:
+      - Missions
+      summary: Suggest up to 20 same-vendor/model aircraft with fresh available status,
+        no open maintenance alerts, and no overlapping bookings. Pilot conflicts return
+        pilot_available false. An editable mission_id excludes that mission from conflict
+        checks. Suggestions reserve nothing; Save rechecks booking and grounding.
+      description: Suggest up to 20 same-vendor/model aircraft with fresh available
+        status, no open maintenance alerts, and no overlapping bookings. Pilot conflicts
+        return pilot_available false. An editable mission_id excludes that mission from
+        conflict checks. Suggestions reserve nothing; Save rechecks booking and grounding.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      parameters:
+      - in: query
+        name: drone_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: pilot_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mission_id
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: starts_at
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: ends_at
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlternateAircraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     SessionCookie:
@@ -1517,6 +1861,290 @@ components:
       - in_mission
       - grounded
       - unknown
+    MaintenanceThreshold:
+      type: object
+      description: Set the lifetime service threshold; null or omitted due_seconds disables it.
+      additionalProperties: false
+      properties:
+        due_seconds:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+    MaintenanceIssueInput:
+      type: object
+      additionalProperties: false
+      required:
+      - description
+      - severity
+      properties:
+        description:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+    MaintenanceServiceInput:
+      type: object
+      additionalProperties: false
+      required:
+      - summary
+      properties:
+        summary:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        resolve_issue_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          uniqueItems: true
+        release_grounding:
+          type: boolean
+    MaintenanceAlert:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - code
+      - severity
+      - message
+      - resolved_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        code:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+        message:
+          type: string
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    MaintenanceIssue:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - reporter_id
+      - description
+      - severity
+      - resolved_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        reporter_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    MaintenanceService:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - technician_id
+      - summary
+      - flight_time_seconds
+      - battery_cycles
+      - resolved_issue_ids
+      - released_grounding
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        technician_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        flight_time_seconds:
+          type: integer
+        battery_cycles:
+          type: integer
+        resolved_issue_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        released_grounding:
+          type: boolean
+    MaintenanceNotification:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - recipient_id
+      - alert_id
+      - message
+      - severity
+      - read_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        recipient_id:
+          type: string
+          format: uuid
+        alert_id:
+          type: string
+          format: uuid
+        message:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    MaintenanceOverview:
+      type: object
+      additionalProperties: false
+      required:
+      - drone_id
+      - status
+      - flight_time_seconds
+      - battery_cycles
+      - due_seconds
+      - battery_rated_cycles
+      - battery_alert_fraction
+      - alerts
+      - issues
+      - services
+      properties:
+        drone_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/DroneStatus'
+        flight_time_seconds:
+          type: integer
+        battery_cycles:
+          type: integer
+        due_seconds:
+          type:
+          - integer
+          - 'null'
+        battery_rated_cycles:
+          type:
+          - integer
+          - 'null'
+        battery_alert_fraction:
+          type: number
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceAlert'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceIssue'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceService'
+    AlternateAircraft:
+      type: object
+      additionalProperties: false
+      required:
+      - drones
+      - pilot_available
+      properties:
+        drones:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - name
+            - eligible
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              eligible:
+                type: boolean
+        pilot_available:
+          type: boolean
     User:
       type: object
       additionalProperties: false

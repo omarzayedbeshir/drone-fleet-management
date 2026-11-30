@@ -22,6 +22,7 @@ import (
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/fleetqa"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/flightsummary"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/httpapi"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/maintenance"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/missions"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
 )
@@ -82,6 +83,7 @@ func run() error {
 		ScheduledFlightSummary: summarySchedule,
 		FlightSummary:          flightSummary,
 		AuditHistory:           audit.PostgresHistory{Pool: pool},
+		Maintenance:            &maintenance.Store{Pool: pool},
 		Missions:               &missions.PostgresStore{Pool: pool, Recorder: audit.PostgresRecorder{}, Freshness: freshness},
 	})
 	if err != nil {
