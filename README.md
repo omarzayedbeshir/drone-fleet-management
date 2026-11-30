@@ -136,3 +136,7 @@ Fleet managers can enable **Automatic daily delivery** in **Flight summary**. Th
 Set `ANTHROPIC_API_KEY` and `FLIGHT_SUMMARY_ANTHROPIC_MODEL` in the backend environment to allow Claude wording. Scheduled reports share aggregate counts with Anthropic when configured. Reports still show recorded figures if Claude is unavailable.
 
 In **Audit history**, **Download CSV** exports all events matching the active organisation and resource filters, including the before and after snapshots.
+
+## Sprint 2/3 administration and reports (Hamza)
+
+Apply new migration `000016_account_invitations.sql`. System administrators can manage organisations and invite their initial managers; fleet managers can manage users and export their own organisation's fleet, missions and maintenance condition. The service-history reader awaits the maintenance module. See [Hamza's contribution and integration guide](docs/HAMZA_CONTRIBUTIONS.md) and [system test evidence and local commands](docs/SYSTEM_TEST_RESULTS.md). The English resource catalogue in `frontend/src/locales/` is the handoff for Arabic/RTL implementation.

@@ -1,3 +1,4 @@
+import { t } from './locales';
 import { apiRequest } from './api';
 
 export type Vendor = string;
@@ -23,9 +24,9 @@ export interface DronePage {
   drones: Drone[];
   pagination: { limit: number; offset: number; has_more: boolean };
 }
-export const vendorLabels: Record<Vendor, string> = { dji: 'DJI', ardupilot: 'ArduPilot' };
+export const vendorLabels: Record<Vendor, string> = { dji: 'DJI', ardupilot: t("ardupilot_1e964ac") };
 export const statusLabels: Record<DroneStatus, string> = {
-  available: 'Available', charging: 'Charging', in_mission: 'In mission', grounded: 'Grounded', unknown: 'Unknown',
+  available: t("available_7c62a14"), charging: t("charging_5f99fe2"), in_mission: t("in_mission_837f560"), grounded: t("grounded_d5580b7"), unknown: t("unknown_bc7819b"),
 };
 export const emptyFilters: DroneFilters = { q: '', vendor: '', status: '' };
 
@@ -51,10 +52,10 @@ export function normalizeMetadata(value: DroneMetadata): DroneMetadata {
   return { name: value.name.trim(), vendor: value.vendor, model: value.model.trim(), serial_number: value.serial_number.trim() };
 }
 export function validateMetadata(value: DroneMetadata): string | null {
-  const labels = { name: 'Drone name', model: 'Model', serial_number: 'Serial number' };
+  const labels = { name: t("drone_name_8eac3a8"), model: t("model_68c2cc7"), serial_number: t("serial_number_a5349d6") };
   for (const field of ['name', 'model', 'serial_number'] as const) {
-    if (!value[field] || Array.from(value[field]).length > 200) return `${labels[field]} must contain 1–200 characters.`;
-    if (/[\u0000-\u001f\u007f-\u009f]/u.test(value[field])) return `${labels[field]} cannot contain control characters.`;
+    if (!value[field] || Array.from(value[field]).length > 200) return t("field_length",{field:labels[field]});
+    if (/[\u0000-\u001f\u007f-\u009f]/u.test(value[field])) return t("field_controls",{field:labels[field]});
   }
   return null;
 }
