@@ -2,6 +2,7 @@ package credentials
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
@@ -61,15 +62,38 @@ func TestOpenRejectsWrongKey(t *testing.T) {
 func TestOpenRejectsModifiedValue(t *testing.T) {
 	k := testKey(t)
 	sealed := seal(t, k, "dji", "api_key", secret)
-	last := sealed[len(sealed)-1]
-	swap := byte('A')
-	if last == 'A' {
-		swap = 'B'
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(sealed, sealedPrefix))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := k.Open("dji", "api_key", sealed[:len(sealed)-1]+string(swap)); !errors.Is(err, ErrUndecryptable) {
-		t.Fatalf("modified value: %v", err)
+	for i := range raw {
+		changed := append([]byte(nil), raw...)
+		changed[i] ^= 0x01
+		value := sealedPrefix + base64.RawURLEncoding.EncodeToString(changed)
+		if _, err := k.Open("dji", "api_key", value); !errors.Is(err, ErrUndecryptable) {
+			t.Fatalf("byte %d changed and still accepted: %v", i, err)
+		}
 	}
 }
+
+func TestOpenRejectsNonCanonicalEncoding(t *testing.T) {
+	k := testKey(t)
+	for i := 0; i < 50; i++ {
+		sealed := seal(t, k, "dji", "api_key", secret)
+		last := strings.IndexByte(base64URLAlphabet, sealed[len(sealed)-1])
+		if last < 0 || last%4 != 0 {
+			continue
+		}
+		value := sealed[:len(sealed)-1] + string(base64URLAlphabet[last+1])
+		if _, err := k.Open("dji", "api_key", value); !errors.Is(err, ErrUndecryptable) {
+			t.Fatalf("non-canonical encoding accepted: %v", err)
+		}
+		return
+	}
+	t.Skip("no sample with spare trailing bits")
+}
+
+const base64URLAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
 func TestOpenRejectsValueMovedToAnotherSlot(t *testing.T) {
 	k := testKey(t)

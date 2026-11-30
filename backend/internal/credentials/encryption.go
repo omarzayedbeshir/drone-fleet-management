@@ -80,7 +80,7 @@ func (k Key) Open(ref, name, value string) (string, error) {
 	if !IsSealed(value) {
 		return "", fmt.Errorf("%w: value is not encrypted", ErrUndecryptable)
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(value, sealedPrefix))
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(strings.TrimPrefix(value, sealedPrefix))
 	if err != nil || len(raw) <= k.aead.NonceSize() {
 		return "", fmt.Errorf("%w: malformed value", ErrUndecryptable)
 	}
