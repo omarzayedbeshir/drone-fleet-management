@@ -69,6 +69,9 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 	}
 	if config.Telemetry != nil {
 		registerTelemetry(mux, a, config.Telemetry)
+		if postgres, ok := config.Telemetry.(*telemetry.PostgresStore); ok && postgres.Pool != nil {
+			registerMaintenance(mux, a, postgres.Pool)
+		}
 		if cycleStore, ok := config.Telemetry.(telemetry.CycleBaselineStore); ok {
 			registerCycleBaselines(mux, a, cycleStore)
 		}

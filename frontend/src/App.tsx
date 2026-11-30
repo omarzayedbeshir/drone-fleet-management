@@ -4,6 +4,7 @@ import { DroneRegistry } from './DroneRegistry';
 import { FleetQA } from './FleetQA';
 import { FlightSummary } from './FlightSummary';
 import { Missions } from './Missions';
+import { Maintenance } from './Maintenance';
 import { AUTH_ACTIVITY_EVENT, AUTH_EXPIRED_EVENT, ApiError, request, type Role, type User } from './api';
 
 const roles: Record<Role, { label: string; description: string; areas: string[] }> = {
@@ -134,7 +135,7 @@ function Workspace({ user, signedOut }: { user: User; signedOut: (text: string) 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const role = roles[user.role];
-  const [area, setArea] = useState<'fleet' | 'missions' | 'audit' | 'summary' | 'qa'>('fleet');
+  const [area, setArea] = useState<'fleet' | 'missions' | 'audit' | 'summary' | 'qa' | 'maintenance'>('fleet');
   const administrator = user.role === 'system_administrator';
   const canReviewAudit = administrator || user.role === 'fleet_manager';
   const canSchedule = user.role === 'fleet_manager' || user.role === 'pilot';
@@ -167,8 +168,10 @@ function Workspace({ user, signedOut }: { user: User; signedOut: (text: string) 
         {user.role === 'fleet_manager' && <button className="secondary" aria-current={area === 'summary' ? 'page' : undefined} onClick={() => setArea('summary')}>Flight summary</button>}
         {user.role === 'fleet_manager' && <button className="secondary" aria-current={area === 'qa' ? 'page' : undefined} onClick={() => setArea('qa')}>Fleet Q&amp;A</button>}
         {canReviewAudit && <button className="secondary" aria-current={area === 'audit' ? 'page' : undefined} onClick={() => setArea('audit')}>Audit history</button>}
+        {(user.role === 'fleet_manager' || user.role === 'maintenance_technician') && <button className="secondary" aria-current={area === 'maintenance' ? 'page' : undefined} onClick={() => setArea('maintenance')}>Maintenance and alerts</button>}
       </nav>}
-      {user.role === 'fleet_manager' && area === 'qa' ? <FleetQA key={user.id} /> :
+      {area === 'maintenance' && (user.role === 'fleet_manager' || user.role === 'maintenance_technician') ? <Maintenance key={user.id} /> :
+      user.role === 'fleet_manager' && area === 'qa' ? <FleetQA key={user.id} /> :
       user.role === 'fleet_manager' && area === 'summary' ? <FlightSummary key={user.id} /> :
       canReviewAudit && area === 'audit' ? <AuditHistory key={user.id} administrator={administrator} /> : administrator ? <>
         <h3>Your workspace</h3>
