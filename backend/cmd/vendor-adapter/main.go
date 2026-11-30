@@ -84,7 +84,11 @@ func run() error {
 	case "csv":
 		source, err = csvreplay.New(csvreplay.Config{Path: *path, Vendor: "dji", Speed: *speed})
 	case "dji":
-		source, err = dji.New(dji.Config{BaseURL: *endpoint, Credentials: credentials.EnvProvider{}, DeviceSerials: []string{boundSerial}})
+		var provider credentials.Provider
+		if provider, err = credentials.FromEnvironment(); err != nil {
+			return err
+		}
+		source, err = dji.New(dji.Config{BaseURL: *endpoint, Credentials: provider, DeviceSerials: []string{boundSerial}})
 	default:
 		return errors.New("source must be csv or dji")
 	}

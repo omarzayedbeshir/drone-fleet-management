@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -19,7 +20,9 @@ import (
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/adapters"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/catalog"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/credentials"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/vendor"
 )
 
 // Binding is sent once on stdin. It carries no database URL, user credentials,
@@ -37,6 +40,7 @@ type Config struct {
 	Vendor, Serial, CredentialRef string
 	FlightBaseline, CycleBaseline int64
 	QueueSize                     int
+	Credentials                   credentials.Provider
 }
 type Adapter struct {
 	cfg     Config
@@ -90,12 +94,12 @@ func (a *Adapter) Run(parent context.Context, emit adapters.Emit) error {
 	// accounts. The module receives only its explicitly referenced credential set.
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "PYTHONUNBUFFERED=1"}
 	if a.cfg.CredentialRef != "" {
-		prefix := "AEROSYNC_" + strings.ToUpper(a.cfg.CredentialRef) + "_"
-		for _, entry := range os.Environ() {
-			if strings.HasPrefix(entry, prefix) {
-				cmd.Env = append(cmd.Env, entry)
-			}
+		env, err := credentialEnv(ctx, a.cfg.Credentials, a.cfg.CredentialRef)
+		if err != nil {
+			a.change(func(h *adapters.Health) { h.Connected = false; h.LastError = "Adapter credentials unavailable" })
+			return fmt.Errorf("adapter credentials unavailable: %w", vendor.ErrPermanent)
 		}
+		cmd.Env = append(cmd.Env, env...)
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -218,4 +222,28 @@ func (a *Adapter) read(ctx context.Context, stream io.Reader, out chan<- telemet
 			return err
 		}
 	}
+}
+
+func credentialEnv(ctx context.Context, provider credentials.Provider, ref string) ([]string, error) {
+	if provider == nil {
+		var err error
+		if provider, err = credentials.FromEnvironment(); err != nil {
+			return nil, err
+		}
+	}
+	set, err := provider.Get(ctx, ref)
+	if errors.Is(err, credentials.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	prefix := "AEROSYNC_" + strings.ToUpper(ref) + "_"
+	env := make([]string, 0, len(set.Keys()))
+	for _, name := range set.Keys() {
+		if value, ok := set.Get(name); ok {
+			env = append(env, prefix+strings.ToUpper(name)+"="+value)
+		}
+	}
+	return env, nil
 }
