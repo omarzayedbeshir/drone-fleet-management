@@ -53,3 +53,22 @@ it('shows pilot reporting while withholding service and threshold controls', asy
  expect(screen.queryByRole('button', { name: 'Record service' })).not.toBeInTheDocument();
  expect(screen.queryByRole('button', { name: 'Save service threshold' })).not.toBeInTheDocument();
 });
+
+it('keeps emergency acknowledgement separate from notification read status', async () => {
+ let acknowledged = false;
+ const actor = userEvent.setup();
+ vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+  if (path.includes('/drones?')) return Response.json({ drones: [{ id: 'drone', name: 'Surveyor' }], pagination: { has_more: false } });
+  if (path.endsWith('/alerts/emergency/acknowledge')) { acknowledged = true; return Response.json({ alert: { status: 'acknowledged' } }); }
+  if (path.includes('/notifications?')) return Response.json({ notifications: [{ id: 'notice', drone_id: 'drone', message: 'Motor fault', severity: 'emergency', created_at: '2026-11-30T12:00:00Z', read_at: null }] });
+  return Response.json({ status: 'grounded', flight_time_seconds: 0, battery_cycles: 0, due_seconds: null, battery_rated_cycles: null, battery_alert_fraction: 0.8,
+   alerts: [{ id: 'emergency', code: 'manual:alarm', message: 'Motor fault', severity: 'emergency', status: acknowledged ? 'acknowledged' : 'open', escalation_level: 1, resolved_at: null }], issues: [], services: [] });
+ }));
+ render(<Maintenance user={user} />);
+ await actor.selectOptions(await screen.findByLabelText('Aircraft for maintenance'), await screen.findByRole('option', { name: 'Surveyor' }));
+ expect(await screen.findByText('Emergency')).toBeVisible();
+ await actor.click(await screen.findByRole('button', { name: 'Acknowledge alert' }));
+ await screen.findByText('Acknowledged · Escalation 1');
+ expect(screen.getByRole('button', { name: 'Mark as read' })).toBeVisible();
+ expect(screen.getByText('Grounded — new mission assignments are blocked.')).toBeVisible();
+});

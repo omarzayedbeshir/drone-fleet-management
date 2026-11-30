@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { apiRequest, type User } from './api';
 
 interface Aircraft { id: string; name: string }
-interface Alert { id: string; message: string; severity: string; resolved_at: string | null; created_at: string }
+interface Alert { code: string; status: string; escalation_level: number; id: string; message: string; severity: string; resolved_at: string | null; created_at: string }
 interface Issue { id: string; description: string; severity: string; resolved_at: string | null; created_at: string }
 interface Service { id: string; summary: string; created_at: string; flight_time_seconds: number; released_grounding: boolean }
 interface Overview {
@@ -82,7 +82,7 @@ export function Maintenance({ user }: { user: User }) {
   {error && <p role="alert" className="error">{error}</p>}{notice && <p role="status">{notice}</p>}
   <section className="panel" aria-labelledby="inbox-title"><h4 id="inbox-title">Your notifications</h4>
    {!loading && notifications.length === 0 && <p>No notifications on this page.</p>}
-   <ul className="maintenance-list">{notifications.map(n => <li key={n.id}><strong>{n.severity === 'critical' ? 'Critical' : 'Warning'}</strong> · {n.message}<span>{date(n.created_at)}</span>
+   <ul className="maintenance-list">{notifications.map(n => <li key={n.id}><strong>{n.severity.charAt(0).toUpperCase() + n.severity.slice(1)}</strong> · {n.message}<span>{date(n.created_at)}</span>
     {n.read_at ? <span>Read</span> : <button className="text-button" disabled={busy} onClick={() => void change(`/maintenance/notifications/${n.id}/read`, 'POST', {}, 'Notification marked as read.')}>Mark as read</button>}
     <button className="text-button" disabled={busy} onClick={() => { setDroneID(n.drone_id); setOffset(0); }}>View aircraft</button></li>)}</ul>
    <nav aria-label="Notification pages" className="row-actions"><button className="secondary" disabled={inboxOffset === 0 || busy || loading} onClick={() => setInboxOffset(v => v - 100)}>Previous notifications</button><button className="secondary" disabled={notifications.length < 100 || busy || loading} onClick={() => setInboxOffset(v => v + 100)}>Older notifications</button></nav>
@@ -91,7 +91,9 @@ export function Maintenance({ user }: { user: User }) {
   {loading && <p role="status">Loading maintenance…</p>}
   {data && !loading && <div key={`${droneID}-${refresh}`}>
    <p><strong>{data.status === 'grounded' ? 'Grounded — new mission assignments are blocked.' : `Current status: ${data.status}`}</strong> · {(data.flight_time_seconds / 3600).toFixed(1)} flight hours · {data.battery_cycles} battery cycles</p>
-   <section className="panel"><h4>Condition alerts</h4><ul className="maintenance-list">{data.alerts.map(a => <li key={a.id}><strong>{a.severity}</strong> · {a.message}<span>{a.resolved_at ? `Resolved ${date(a.resolved_at)}` : 'Open'}</span></li>)}</ul>{!data.alerts.length && <p>No condition alerts on this page.</p>}</section>
+   <section className="panel"><h4>Condition alerts</h4><p>Acknowledgement stops escalation; it does not mark notifications as read or release grounding.</p><ul className="maintenance-list">{data.alerts.map(a => <li key={a.id}><strong>{a.severity}</strong> · {a.message}<span>{a.resolved_at ? `Resolved ${date(a.resolved_at)}` : a.status === 'acknowledged' ? 'Acknowledged' : 'Open'} · Escalation {a.escalation_level ?? 0}</span>
+    {canService && !a.resolved_at && a.status !== 'acknowledged' && <button className="text-button" disabled={busy} onClick={() => void change(`/maintenance/alerts/${a.id}/acknowledge`, 'POST', {}, 'Alert acknowledged. Grounding remains in place.')}>Acknowledge alert</button>}
+    {canService && !a.resolved_at && a.code?.startsWith('manual:') && <button className="text-button" disabled={busy} onClick={() => void change(`/maintenance/alerts/${a.id}/resolve`, 'POST', {}, 'Alert resolved. Record inspected service before releasing grounding.')}>Resolve alert</button>}</li>)}</ul>{!data.alerts.length && <p>No condition alerts on this page.</p>}</section>
    <form className="panel" onSubmit={report}><h4>Report a technical issue</h4><fieldset disabled={busy}><label>Description<textarea name="description" required minLength={5} maxLength={2000} rows={3} /></label><label>Severity<select name="severity" defaultValue="warning"><option value="warning">Warning — maintenance review</option><option value="critical">Critical — ground this aircraft</option></select></label><button type="submit">Report issue</button></fieldset></form>
    {canService && <>
     <form className="panel" onSubmit={threshold}><h4>Flight-hour service threshold</h4><p>Enter the next service point in total lifetime flight hours. Leave blank to disable this threshold.</p><fieldset disabled={busy}><label>Next service at total flight hours<input name="hours" type="number" min="0.01" step="0.01" max="1000000000" defaultValue={data.due_seconds === null ? '' : data.due_seconds / 3600} /></label><button type="submit">Save service threshold</button></fieldset></form>

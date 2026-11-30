@@ -1588,11 +1588,11 @@ paths:
       operationId: suggestAlternateAircraft
       tags:
       - Missions
-      summary: Suggest up to 20 same-vendor/model aircraft with fresh available status,
+      summary: Suggest up to 20 aircraft across manufacturers and models with fresh available status,
         no open maintenance alerts, and no overlapping bookings. Pilot conflicts return
         pilot_available false. An editable mission_id excludes that mission from conflict
         checks. Suggestions reserve nothing; Save rechecks booking and grounding.
-      description: Suggest up to 20 same-vendor/model aircraft with fresh available
+      description: Suggest up to 20 aircraft across manufacturers and models with fresh available
         status, no open maintenance alerts, and no overlapping bookings. Pilot conflicts
         return pilot_available false. An editable mission_id excludes that mission from
         conflict checks. Suggestions reserve nothing; Save rechecks booking and grounding.
@@ -1648,6 +1648,249 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/maintenance/alerts:
+    get:
+      operationId: listMaintenanceAlerts
+      tags:
+      - Maintenance
+      summary: List maintenance alerts
+      description: List the latest alerts for the authenticated organisation. Reading
+        a notification does not acknowledge an alert.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      responses:
+        '200':
+          description: Organisation maintenance alerts
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - alerts
+                properties:
+                  alerts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LifecycleAlert'
+        '401':
+          description: Authentication required
+    post:
+      operationId: createMaintenanceAlert
+      tags:
+      - Maintenance
+      summary: Create a maintenance alert
+      description: Producer handoff for telemetry and notification systems. Notification
+        read state is separate from alert acknowledgement.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - drone_id
+              - title
+              - severity
+              properties:
+                drone_id:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                description:
+                  type: string
+                  maxLength: 2000
+                severity:
+                  type: string
+                  enum:
+                  - warning
+                  - critical
+                  - emergency
+      responses:
+        '201':
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - alert
+                properties:
+                  alert:
+                    $ref: '#/components/schemas/LifecycleAlert'
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /api/v1/maintenance/alerts/{id}/acknowledge:
+    post:
+      operationId: acknowledgeMaintenanceAlert
+      tags:
+      - Maintenance
+      summary: Acknowledge a maintenance alert
+      description: Acknowledge an open alert. This does not resolve the alert or mark
+        its notification as read.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: Acknowledged alert
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - alert
+                properties:
+                  alert:
+                    $ref: '#/components/schemas/LifecycleAlert'
+        '404':
+          description: Alert not found
+        '409':
+          description: Resolved alerts cannot be acknowledged
+  /api/v1/drones/{id}/battery-retirements:
+    get:
+      operationId: listBatteryRetirements
+      tags:
+      - Maintenance
+      summary: List battery retirement records
+      description: List retirement records for a drone in the authenticated organisation.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+        description: Offset into a page of at most 100 retirement records.
+      responses:
+        '200':
+          description: Battery retirement history
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - retirements
+                properties:
+                  retirements:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BatteryRetirement'
+        '404':
+          description: Drone not found
+    post:
+      operationId: retireBattery
+      tags:
+      - Maintenance
+      summary: Record battery retirement
+      description: Create a permanent retirement record, snapshotting the drone's current
+        cycle count and configured rated cycles.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - battery_serial
+              - reason
+              properties:
+                battery_serial:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Retirement recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - retirement
+                properties:
+                  retirement:
+                    $ref: '#/components/schemas/BatteryRetirement'
+        '400':
+          description: Invalid request
+        '404':
+          description: Drone not found
+  /api/v1/maintenance/alerts/{id}/resolve:
+    post:
+      operationId: resolveMaintenanceAlert
+      tags:
+      - Maintenance
+      summary: Resolve a manually produced alert
+      description: Managers and technicians may resolve manual producer alerts. Generated
+        conditions require cleared telemetry or a service record. Resolution does not
+        release grounding.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '404':
+          description: Alert not found
+        '409':
+          description: Generated condition must be cleared through its source.
+        '204':
+          description: Resolved (idempotent).
 components:
   securitySchemes:
     SessionCookie:
@@ -1939,9 +2182,39 @@ components:
           enum:
           - warning
           - critical
+          - emergency
         message:
           type: string
         resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 2
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - resolved
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        escalated_at:
           type:
           - string
           - 'null'
@@ -2068,11 +2341,16 @@ components:
           enum:
           - warning
           - critical
+          - emergency
         read_at:
           type:
           - string
           - 'null'
           format: date-time
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 2
     MaintenanceOverview:
       type: object
       additionalProperties: false
@@ -2145,6 +2423,97 @@ components:
                 type: boolean
         pilot_available:
           type: boolean
+    LifecycleAlert:
+      type: object
+      required:
+      - id
+      - drone_id
+      - title
+      - description
+      - severity
+      - status
+      - escalation_level
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+          - emergency
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - resolved
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 2
+        created_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        escalated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    BatteryRetirement:
+      type: object
+      required:
+      - id
+      - drone_id
+      - battery_serial
+      - cycles_at_retirement
+      - reason
+      - retired_at
+      - retired_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        battery_serial:
+          type: string
+        cycles_at_retirement:
+          type: integer
+          minimum: 0
+        rated_cycles:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        reason:
+          type: string
+        retired_at:
+          type: string
+          format: date-time
+        retired_by:
+          type: string
+          format: uuid
     User:
       type: object
       additionalProperties: false

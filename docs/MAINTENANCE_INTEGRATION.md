@@ -1,48 +1,67 @@
 # Maintenance and scheduling integration
 
-Implemented in migration `000016_maintenance.sql`, the maintenance API/UI, and the mission alternatives API/UI. Apply migrations before starting the updated API. Existing missions and telemetry routes are preserved.
+## Agreed behavior as of 2026-11-30
 
-## Contracts to agree with teammates
+Omar confirmed that replacement aircraft do not need the same manufacturer or model, and that grounding should cancel upcoming missions.
 
-| Owner | What to agree before integration | Current implementation / assumption |
-| --- | --- | --- |
-| Omar — missions | Aircraft compatibility, freshness, and what to do with already scheduled missions when an aircraft becomes grounded | Alternatives require the same vendor and model, available telemetry no older than 30 seconds, no open maintenance alert, and no overlapping drone booking. Pilot availability is checked separately. Suggestions reserve nothing; Save remains authoritative. Grounding blocks new assignments and edits but does not cancel existing missions. Mission payload, permissions, rationale and booking constraints are unchanged. |
-| Ali — alerts and batteries | Fault severity mapping, acknowledgement/escalation, and battery replacement/retirement | Every telemetry fault and critical pilot report grounds the aircraft. Flight-hour and rated-cycle thresholds are warnings. Inbox read status is not critical-alert acknowledgement. Add acknowledgement/escalation against stable alert IDs; do not replace the existing deduplication. Unknown cycle provenance does not trigger a cycle warning; known simulated/manual/telemetry counts do. Retirement and per-battery identity remain Ali's scope. |
-| Seif — security, audit, integration | System actor convention, translations and OpenAPI sign-off | Human mutations use the shared transactional audit recorder. SQL-generated alert/grounding audit events use UUID `00000000-0000-0000-0000-000000000000` with `actor_type: system` in the after snapshot. Agree this convention and its audit-screen label. New UI text is English and needs the shared Arabic/RTL resource integration. New routes and schemas are in `backend/openapi.yaml`. |
-| Hamza — administration, reports and system testing | Recipient/role rules, report exports, and ingestion-load impact | Active managers and technicians receive all new alerts; active tenant pilots additionally receive critical alerts. These are persisted in-app notifications, loaded on opening/refreshing the screen; no email/SMS/push transport is assumed. Managers/technicians configure service thresholds and record service; pilots can report issues. All queries are tenant-scoped, inbox reads recipient-scoped. Include new history tables in exports and measure synchronous alert/audit work under ingestion load. |
+- Suggestions now consider any aircraft in the tenant, excluding the original drone. They still require fresh available telemetry (default 30 seconds), no unresolved maintenance alert, and no overlapping booking. The pilot must also be available. Suggestions reserve nothing; saving rechecks eligibility and conflicts.
+- The system has no payload, sensor or endurance requirements in the mission schema. An available suggestion is therefore not a guarantee of mission-specific capability; the scheduler must verify suitability.
+- Grounding cancels non-cancelled missions whose start time is strictly in the future at the grounding transition. Running and historical missions remain unchanged. This implements the user's request for upcoming missions; handling an aircraft already in flight remains an operational decision.
+- Cancellation, grounding and audit are one transaction. Audit records identify the system actor and `reason: drone_grounded`. Repeated grounding does not duplicate cancellation events. Releasing grounding does not restore cancelled bookings.
+- Migration 17 also cancels upcoming bookings for aircraft already grounded at upgrade. Mission edits acquire aircraft locks before mission locks to avoid deadlocks with grounding.
 
-Talk to Omar and Ali first, then review the shared contract with Seif and include Hamza in the combined acceptance test. These are assumptions requiring agreement, not claims that the other members have implemented their parts.
+## Ali's alert lifecycle integration
 
-## Rules and extension points
+Adapted from `origin/Ali-Sprint3-Maintenance-Alerts`, commit `bced3dc` (implementation `d4e3005`). The existing condition-alert IDs and report/service history are preserved.
 
-- `GET /api/v1/drones/{id}/maintenance` exposes grounding, counters, alerts, reports and service history. `drones.status = grounded` remains the scheduler's canonical gate.
-- `PUT .../maintenance/threshold` sets an absolute lifetime flight-time service point in seconds; null disables it. Recording service does not reset lifetime counters or automatically move this threshold.
-- Battery alerts use the existing rated cycles and alert fraction configuration. No manufacturer rating is invented.
-- `POST .../maintenance/issues` accepts warning or critical reports. `POST .../maintenance/services` records work, optionally resolves selected reports, and optionally releases grounding. Records are immutable; resolutions and changes are audited.
-- Critical conditions must be cleared before service can release grounding. Clearing telemetry faults alone does not release the safety latch. Release sets status to unknown; fresh telemetry establishes availability. Existing scheduling permits non-grounded unknown aircraft, while alternatives conservatively require fresh available telemetry; Omar should confirm that distinction.
-- Alerts deduplicate by tenant, aircraft and condition while open. Recurrence after resolution creates a new alert and one notification per eligible recipient. Marking an inbox item read never resolves or acknowledges its alert.
-- Threshold/fault evaluation and notification inserts occur in the caller's database transaction. Audit or notification persistence failure rolls back the triggering mutation. Ali's escalation worker should use this durable state and an agreed retry/deduplication contract for any external delivery.
-- Service/report history and notifications return pages of 100 using `offset`. The overview offset applies separately to each history array. New reports/services are not idempotent requests; callers must not automatically replay a timed-out POST without checking history.
-- `GET /api/v1/missions/alternatives` accepts drone_id, pilot_id, starts_at, ends_at and optional mission_id. It returns up to 20 candidates and pilot_available; edited mission bookings are excluded. Booking windows are half-open, so adjacent missions do not conflict.
+- Alert severity supports warning, critical and emergency. Critical/emergency producer alerts ground the aircraft, just like critical pilot reports and current telemetry fault flags.
+- Acknowledgement is separate from inbox read status and from resolution. Managers/technicians can acknowledge; that stops further escalation but does not release grounding.
+- Unacknowledged critical/emergency alerts escalate to level 1 after 15 minutes and level 2 after 30 minutes. The API worker checks at startup and once per minute. After downtime, an alert may advance directly to the currently due level.
+- Initial creation and escalation insert durable in-app notifications in the same database transaction. Each recipient gets at most one item for each alert/escalation level. A delivery failure rolls back the escalation, allowing a subsequent retry. No transient `pg_notify` listener is required for delivery.
+- Active managers/technicians receive all alerts; active tenant pilots additionally receive critical/emergency alerts. Acknowledgement does not mark these notifications read. External email/SMS/push delivery is not connected.
+- Manual producer alerts can be resolved through the resolution endpoint. Automatically generated telemetry/threshold/report alerts must be cleared through their source or a service record. Resolving an alert alone does not release grounding; inspected service is still required.
+- Battery retirement APIs preserve serial, cycle/rating snapshot, reason, time and actor. Retirement history is immutable. Recording retirement does not reset drone lifetime counters or create a new battery identity.
 
-## Combined acceptance scenario
+### Migration conflict to communicate to Ali and Seif
 
-1. Apply all migrations on a disposable TimescaleDB database and create manager, pilot and technician accounts in two tenants.
-2. Cross a flight-hour/rated-cycle threshold twice: expect one open alert and one inbox item per eligible user, with no cross-tenant visibility.
-3. Report a critical issue as the pilot: confirm grounding, visible status, and a 409 scheduling response. A different drone must not hide a conflicting pilot booking.
-4. Request an alternative, save it, then verify overlapping bookings are rejected, adjacent bookings are allowed, editing excludes its own booking, and cancellation releases the booking.
-5. Attempt release with an unresolved critical condition (409). Record inspected service resolving that report and releasing grounding; confirm immutable history and audit entries. Repeat with live fault flags.
-6. Inject audit-storage failure: confirm the report, grounding and notifications all roll back together.
-7. Run existing tenant/role, telemetry, mission and frontend suites. Ali/Hamza should also run the 1,000-drone ingestion workload because alert fanout adds database writes.
+Both original branches used migration number 16 and created incompatible `maintenance_alerts` tables. This integration uses:
 
-Automated coverage is in `backend/internal/httpapi/maintenance_integration_test.go`, `backend/internal/maintenance/store_test.go`, `frontend/src/Maintenance.test.tsx` and `frontend/src/Missions.test.tsx`, alongside existing mission integration tests. Real database tests require `TEST_DATABASE_URL`; without it they skip. Full ArduPilot SITL tests require their separate endpoint.
+1. `000016_maintenance.sql` for condition alerts, reports, service history and inbox.
+2. `000017_grounded_mission_cancellation.sql` for automatic cancellation and upgrade backfill.
+3. `000018_alert_lifecycle_notifications.sql` to reconcile Ali's lifecycle fields and battery retirements with the existing table and inbox.
 
-## Verification performed on 2026-11-28
+**Do not also apply Ali's original `000016_maintenance_alerts_battery_retirements.sql` or replace the combined route registration with his original file.** His routes are integrated in `alert_lifecycle.go`. If another environment already applied Ali's competing migration, inspect its migration ledger and prepare a dedicated data-preserving upgrade before deployment; this sequence targets main plus the maintenance implementation in this branch.
 
-- Frontend: all 40 tests passed with `npm test -- --maxWorkers=1`; production build passed. Serial execution avoided two timeouts seen during concurrent VM setup.
-- OpenAPI validator: 25 paths, 33 operations and 38 checked examples passed. `go vet ./...` and whitespace checks passed.
-- Browser: maintenance screen reviewed at 1280px and 390px using API fixtures; no page errors or horizontal mobile overflow. This is a rendering check, separate from the real database integration tests.
-- Disposable TimescaleDB 2.26.0 / PostgreSQL 17: the maintenance/scheduling test passed, including roles, tenant isolation, deduplication, busy pilots, booked/stale/grounded/warning candidates, adjacent bookings, edits, cancellations, service release and audit rollback.
-- The complete race-enabled backend run exposed an old telemetry assertion expecting in_mission despite fault flags. The assertion now checks grounded, preserves the historical reported status, and verifies late telemetry cannot reopen an obsolete fault alert.
-- A real SITL endpoint, external notification delivery, the 1,000-drone load target and end-to-end Arabic/RTL integration were not exercised by this task.
-- Final result: the corrected telemetry integration test passed with the race detector. All other tests passed in the preceding full backend/API runs; the full suite was not repeated after this test-only correction. The failed-deletion check now compares the audit count before and after rather than assuming no earlier maintenance audit events.
+## API contracts
+
+Existing report/service/threshold/notification routes remain available. The added Ali-compatible routes are:
+
+- `GET/POST /api/v1/maintenance/alerts`
+- `POST /api/v1/maintenance/alerts/{id}/acknowledge`
+- `POST /api/v1/maintenance/alerts/{id}/resolve` (manual producers only)
+- `GET/POST /api/v1/drones/{id}/battery-retirements`
+
+Lifecycle routes are restricted to tenant managers/technicians. Retirement reads use pages of 100 with `offset`. Alert listing returns the latest 200. The maintenance overview exposes lifecycle state; its UI provides separate acknowledge/resolve actions. Retirement APIs are available for Ali's retirement UI integration.
+
+All new routes and response schemas are documented in `backend/openapi.yaml`. Human alert changes carry their actual actor ID in the shared audit table; automatic escalation/cancellation uses `00000000-0000-0000-0000-000000000000`. SQL-generated alert snapshots include `actor_type`.
+
+## Remaining teammate decisions
+
+| Person | What still needs agreement |
+| --- | --- |
+| Omar | Confirm how to handle grounding during an already-running mission. Suggestions no longer restrict manufacturer/model; capability checks are manual until mission requirements exist. Existing Save permits non-grounded unknown aircraft, while suggestions require fresh available telemetry. |
+| Ali | Supply a fault-code-to-severity mapping: the branch supplies severity levels but no taxonomy, so telemetry flags still map to critical. Confirm notification recipients and the migration reconciliation above. Retirement records currently snapshot drone counters; per-battery identity/replacement remains separate work. |
+| Seif | Review the shared system-actor convention, the combined migration sequence, OpenAPI sign-off and English UI strings for Arabic/RTL integration. |
+| Hamza | Include alert/service/retirement records in exports, and test synchronous alert/audit/notification writes under the 1,000-drone workload. |
+
+Other retained rules: flight-hour service thresholds are absolute lifetime seconds; service does not reset counters or advance the threshold automatically. Unknown cycle provenance does not produce a cycle warning, while known telemetry/manual/simulated counts can. Issue/service POSTs are not idempotent and should not be automatically replayed after a timeout without checking history.
+
+## Verification
+
+Regression coverage includes cross-manufacturer/model suggestions; booked, stale, grounded and warning candidates; pilot conflicts; adjacent windows; edit/cancel flows; future-only cancellation and upgrade backfill; cancellation/audit rollback; concurrent mission editing and grounding; emergency notification delivery; acknowledgement versus read state; 15/30-minute escalation and deduplication; delivery rollback/retry; tenant/role boundaries; and immutable battery retirement snapshots.
+
+The test migration helper now applies migrations transactionally, matching the production runner. This prevents Timescale retention workers from racing a partially installed test schema.
+
+Database integration tests require `TEST_DATABASE_URL` pointing to a disposable TimescaleDB database. Frontend tests run with `npm test -- --maxWorkers=1`; build uses `npm run build`. API documentation uses `backend/scripts/validate_openapi.py`. Real ArduPilot SITL, external notification delivery, the 1,000-drone load target and Arabic/RTL acceptance are separate checks.
+
+Verified on 2026-11-30: `go test -race ./... -count=1` passed with real TimescaleDB 2.26.0 / PostgreSQL 17 and `TEST_DATABASE_URL`; all 41 frontend tests passed; production build and `go vet ./...` passed; OpenAPI validation passed for 29 paths, 39 operations and 38 examples. SITL-only tests remained skipped without a simulator endpoint.

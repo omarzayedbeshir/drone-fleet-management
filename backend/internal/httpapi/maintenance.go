@@ -46,6 +46,7 @@ func maintenanceOffset(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return offset, true
 }
 func registerMaintenance(mux *http.ServeMux, a *authHandler, store *maintenance.Store) {
+	registerAlertLifecycle(mux, a, store.Pool)
 	readers := []auth.Role{auth.FleetManager, auth.Pilot, auth.MaintenanceTechnician}
 	editors := []auth.Role{auth.FleetManager, auth.MaintenanceTechnician}
 	mux.HandleFunc("GET /api/v1/drones/{id}/maintenance", a.authenticated(func(w http.ResponseWriter, r *http.Request) {

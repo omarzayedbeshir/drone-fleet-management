@@ -57,8 +57,8 @@ func TestMaintenanceSchedulingIntegration(t *testing.T) {
 		return id(`INSERT INTO drones(organisation_id,name,vendor,model,serial_number,status,last_telemetry_at) VALUES($1,$2,'dji',$3,$2,'available',now()) RETURNING id::text`, org, serial, model)
 	}
 	source := aircraft("source", "Model A")
-	alternate := aircraft("alternate", "Model A")
-	_ = aircraft("wrong-model", "Model B")
+	alternate := aircraft("alternate", "Different model")
+	exec(`UPDATE drones SET vendor='ardupilot' WHERE id=$1`, alternate)
 	stale := aircraft("stale", "Model A")
 	exec(`UPDATE drones SET last_telemetry_at=now()-interval '5 minutes' WHERE id=$1`, stale)
 	grounded := aircraft("grounded", "Model A")

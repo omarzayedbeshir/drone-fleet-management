@@ -215,7 +215,7 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
     try {
       const result = await apiRequest<{ drones: Option[]; pilot_available: boolean }>(`/missions/alternatives?${query}`);
       setAlternatives(result.drones);
-      setSuggestionNote(result.pilot_available ? 'Suggestions match the aircraft vendor and model, have fresh available status, and have no open maintenance alerts or overlapping bookings. Availability is checked again when saving.' : 'This pilot is unavailable for the selected time. Choose another pilot or time before changing aircraft.');
+      setSuggestionNote(result.pilot_available ? 'Suggestions have fresh available status and no open maintenance alerts or overlapping bookings. Manufacturer and model may differ; verify that the aircraft can perform the mission. Availability is checked again when saving.' : 'This pilot is unavailable for the selected time. Choose another pilot or time before changing aircraft.');
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   }
 

@@ -172,7 +172,7 @@ func (s *Store) Change(ctx context.Context, user auth.User, id string, input any
 		}
 		if value.ReleaseGrounding {
 			var critical bool
-			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM maintenance_alerts WHERE organisation_id=$1 AND drone_id=$2 AND severity='critical' AND resolved_at IS NULL)`, org, id).Scan(&critical)
+			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM maintenance_alerts WHERE organisation_id=$1 AND drone_id=$2 AND severity IN ('critical','emergency') AND resolved_at IS NULL)`, org, id).Scan(&critical)
 			if err != nil {
 				return "", err
 			}

@@ -44,8 +44,8 @@ func (s *PostgresStore) Alternatives(ctx context.Context, user auth.User, r Alte
 		return result, ErrForbidden
 	}
 	org := *user.OrganisationID
-	var vendor, model string
-	err := s.Pool.QueryRow(ctx, `SELECT vendor,model FROM drones WHERE organisation_id=$1 AND id=$2`, org, r.DroneID).Scan(&vendor, &model)
+	var exists bool
+	err := s.Pool.QueryRow(ctx, `SELECT true FROM drones WHERE organisation_id=$1 AND id=$2`, org, r.DroneID).Scan(&exists)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return result, ErrNotFound
 	}
@@ -76,12 +76,12 @@ func (s *PostgresStore) Alternatives(ctx context.Context, user auth.User, r Alte
 		freshness = 30 * time.Second
 	}
 	result.Drones, err = options(ctx, s.Pool, `SELECT d.id::text,d.name || ' (' || d.serial_number || ')',true
- FROM drones d WHERE d.organisation_id=$1 AND d.id<>$2 AND d.vendor=$3 AND d.model=$4
- AND d.status='available' AND d.last_telemetry_at >= $5
+ FROM drones d WHERE d.organisation_id=$1 AND d.id<>$2
+ AND d.status='available' AND d.last_telemetry_at >= $3
  AND NOT EXISTS(SELECT 1 FROM maintenance_alerts a WHERE a.organisation_id=d.organisation_id AND a.drone_id=d.id AND a.resolved_at IS NULL)
  AND NOT EXISTS(SELECT 1 FROM missions m WHERE m.organisation_id=d.organisation_id AND m.drone_id=d.id AND m.cancelled_at IS NULL
- AND ($8::uuid IS NULL OR m.id<>$8) AND tstzrange(m.starts_at,m.ends_at,'[)') && tstzrange($6::timestamptz,$7::timestamptz,'[)'))
- ORDER BY d.name,d.serial_number,d.id LIMIT 20`, org, r.DroneID, vendor, model, time.Now().Add(-freshness), r.StartsAt, r.EndsAt, optionalID(r.MissionID))
+ AND ($6::uuid IS NULL OR m.id<>$6) AND tstzrange(m.starts_at,m.ends_at,'[)') && tstzrange($4::timestamptz,$5::timestamptz,'[)'))
+ ORDER BY d.name,d.serial_number,d.id LIMIT 20`, org, r.DroneID, time.Now().Add(-freshness), r.StartsAt, r.EndsAt, optionalID(r.MissionID))
 	return result, err
 }
 func optionalID(id string) any {
