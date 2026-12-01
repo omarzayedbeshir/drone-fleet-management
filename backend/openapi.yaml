@@ -2,37 +2,33 @@ openapi: 3.1.1
 info:
   title: AeroSync REST API
   version: 0.1.0-draft
-  description: 'Draft for NFR-08: implemented REST/JSON operations only. Canonical
-    telemetry uses SI units and ISO 8601/RFC3339 UTC responses. Relative references
-    reuse the common JSON Schema. Schemas describe canonical values; normalization,
-    UTF-8 byte lengths, permissions, timestamp tolerance, and transactional/stateful
-    rules are documented per operation.
+  description: 'Draft for NFR-08: implemented REST/JSON operations only. Canonical telemetry uses SI units and ISO
+    8601/RFC3339 UTC responses. Relative references reuse the common JSON Schema. Schemas describe canonical values;
+    normalization, UTF-8 byte lengths, permissions, timestamp tolerance, and transactional/stateful rules are documented
+    per operation.
 
 
-    All tenant ownership comes from the authenticated session. Administrators have
-    no tenant and cannot access registry/telemetry operations. x-allowed-roles documents
-    application roles; it is not an OAuth scope system.
+    All tenant ownership comes from the authenticated session. Administrators have no tenant and cannot access registry/telemetry
+    operations. x-allowed-roles documents application roles; it is not an OAuth scope system.
 
 
-    Cookie sessions expire after 30 minutes without an authenticated API request and
-    after 24 hours absolutely. Password/role/organisation/active-status changes revoke
-    sessions. Mutations require the exact configured Origin and reject cross-site
-    fetch metadata. CORS is not enabled; use a same-origin frontend/API proxy. Production
-    requires HTTPS and Secure cookies. API errors use JSON; framework-generated unmatched-route/method
-    errors may be plain text and are outside the defined operations.
+    Cookie sessions expire after 30 minutes without an authenticated API request and after 24 hours absolutely.
+    Password/role/organisation/active-status changes revoke sessions. Mutations require the exact configured Origin
+    and reject cross-site fetch metadata. CORS is not enabled; use a same-origin frontend/API proxy. Production
+    requires HTTPS and Secure cookies. API errors use JSON; framework-generated unmatched-route/method errors may
+    be plain text and are outside the defined operations.
 
 
-    CSV/PDF export endpoints are not implemented. A DJI-format CSV adapter and mock-tested
-    HTTP source feed the shared pipeline; live DJI compatibility remains unverified.
-    The separate ArduPilot MAVLink adapter is verified against SITL and adds no REST
-    routes. CSV is a test/fallback ingestion source, not a supported vendor. This
+    CSV/PDF export endpoints are not implemented. A DJI-format CSV adapter and mock-tested HTTP source feed the
+    shared pipeline; live DJI compatibility remains unverified. The separate ArduPilot MAVLink adapter is verified
+    against SITL and adds no REST routes. CSV is a test/fallback ingestion source, not a supported vendor. This
     draft alone does not establish full NFR-08 compliance.'
 servers:
 - url: http://localhost:5173
   description: Development frontend proxy; requires APP_ORIGIN=http://localhost:5173.
 - url: http://127.0.0.1:8080
-  description: Direct local API for non-browser tooling; mutation Origin must still
-    match APP_ORIGIN. Production base URL is deployment-specific HTTPS.
+  description: Direct local API for non-browser tooling; mutation Origin must still match APP_ORIGIN. Production
+    base URL is deployment-specific HTTPS.
 tags:
 - name: Health
   description: Public process liveness.
@@ -46,9 +42,6 @@ tags:
   description: Organisation-scoped scheduling and pilot assignments.
 - name: Audit
   description: Read-only review of recorded organisation events.
-- name: Maintenance
-  description: Organisation-scoped alert acknowledgement/escalation and battery retirement
-    records.
 security:
 - SessionCookie: []
 paths:
@@ -58,8 +51,7 @@ paths:
       tags:
       - Health
       summary: Check process liveness
-      description: Public liveness only. A successful response does not prove database
-        readiness or migration state.
+      description: Public liveness only. A successful response does not prove database readiness or migration state.
       x-implementation-status: implemented
       x-allowed-roles:
       - anonymous
@@ -91,8 +83,7 @@ paths:
                 service: aerosync-api
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -102,10 +93,9 @@ paths:
       tags:
       - Authentication
       summary: Sign in
-      description: All human roles use the same endpoint. Unknown accounts, inactive
-        accounts, and wrong passwords use the same 401 response. Successful re-login
-        rotates the browser’s previous session. Requires an exact Origin before credential
-        processing.
+      description: All human roles use the same endpoint. Unknown accounts, inactive accounts, and wrong passwords
+        use the same 401 response. Successful re-login rotates the browser’s previous session. Requires an exact
+        Origin before credential processing.
       x-implementation-status: implemented
       x-allowed-roles:
       - system_administrator
@@ -140,14 +130,12 @@ paths:
                   role: fleet_manager
           headers:
             Set-Cookie:
-              description: Host-only opaque session cookie. HttpOnly, SameSite=Strict,
-                Path=/api. Secure in production; omitted only for configured localhost
-                development. Password changes/logout clear it.
+              description: Host-only opaque session cookie. HttpOnly, SameSite=Strict, Path=/api. Secure in production;
+                omitted only for configured localhost development. Password changes/logout clear it.
               schema:
                 type: string
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -170,9 +158,8 @@ paths:
       tags:
       - Authentication
       summary: Sign out
-      description: Optional session cookie. Idempotent for missing/expired sessions;
-        revokes a supplied valid token and clears the browser cookie. Origin is still
-        mandatory. Request body is ignored.
+      description: Optional session cookie. Idempotent for missing/expired sessions; revokes a supplied valid token
+        and clears the browser cookie. Origin is still mandatory. Request body is ignored.
       x-implementation-status: implemented
       x-allowed-roles:
       - system_administrator
@@ -187,14 +174,12 @@ paths:
           description: Session revoked where present; cookie cleared.
           headers:
             Set-Cookie:
-              description: Host-only opaque session cookie. HttpOnly, SameSite=Strict,
-                Path=/api. Secure in production; omitted only for configured localhost
-                development. Password changes/logout clear it.
+              description: Host-only opaque session cookie. HttpOnly, SameSite=Strict, Path=/api. Secure in production;
+                omitted only for configured localhost development. Password changes/logout clear it.
               schema:
                 type: string
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -208,8 +193,8 @@ paths:
       tags:
       - Authentication
       summary: Get the signed-in user
-      description: Resolves current active account, role, and organisation from the
-        database; never accepts client-supplied identity or tenant claims.
+      description: Resolves current active account, role, and organisation from the database; never accepts client-supplied
+        identity or tenant claims.
       x-implementation-status: implemented
       x-allowed-roles:
       - system_administrator
@@ -232,8 +217,7 @@ paths:
                   role: fleet_manager
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -249,10 +233,9 @@ paths:
       tags:
       - Authentication
       summary: Change your password
-      description: Verifies the current password and changes it atomically. Success
-        revokes all sessions and clears the cookie; sign in again. Incorrect current
-        password, unchanged new password, or invalid new byte length returns 400 without
-        changing credentials.
+      description: Verifies the current password and changes it atomically. Success revokes all sessions and clears
+        the cookie; sign in again. Incorrect current password, unchanged new password, or invalid new byte length
+        returns 400 without changing credentials.
       x-implementation-status: implemented
       x-allowed-roles:
       - system_administrator
@@ -275,14 +258,12 @@ paths:
           description: Password changed; all sessions revoked; cookie cleared.
           headers:
             Set-Cookie:
-              description: Host-only opaque session cookie. HttpOnly, SameSite=Strict,
-                Path=/api. Secure in production; omitted only for configured localhost
-                development. Password changes/logout clear it.
+              description: Host-only opaque session cookie. HttpOnly, SameSite=Strict, Path=/api. Secure in production;
+                omitted only for configured localhost development. Password changes/logout clear it.
               schema:
                 type: string
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -305,9 +286,8 @@ paths:
       tags:
       - Registry
       summary: List registered drones
-      description: Tenant-scoped listing ordered by created_at descending, then UUID
-        descending. Unknown/repeated query parameters are rejected. Empty results
-        are an empty array, never null.
+      description: Tenant-scoped listing ordered by created_at descending, then UUID descending. Unknown/repeated
+        query parameters are rejected. Empty results are an empty array, never null.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -347,8 +327,7 @@ paths:
                   has_more: false
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -365,9 +344,8 @@ paths:
       tags:
       - Registry
       summary: Register a drone
-      description: Fleet managers only. New status is unknown, counters zero, faults
-        empty, telemetry timestamp null. Duplicate tenant/vendor/serial identity returns
-        409. Registry change and audit event commit together.
+      description: Fleet managers only. New status is unknown, counters zero, faults empty, telemetry timestamp
+        null. Duplicate tenant/vendor/serial identity returns 409. Registry change and audit event commit together.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -413,8 +391,7 @@ paths:
                 type: string
               example: /api/v1/drones/8cc0cc3e-d347-4cff-bb0f-156d7bc865f6
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -439,8 +416,8 @@ paths:
       tags:
       - Registry
       summary: Get a drone
-      description: Returns only a drone in the caller’s organisation. Status/counters/faults/timestamps
-        are read-only projections.
+      description: Returns only a drone in the caller’s organisation. Status/counters/faults/timestamps are read-only
+        projections.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -470,8 +447,7 @@ paths:
                   updated_at: '2026-10-29T07:00:00Z'
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -490,10 +466,9 @@ paths:
       tags:
       - Registry
       summary: Edit drone metadata
-      description: Fleet managers only. Partial metadata edit; omitted fields are
-        preserved. Identity/organisation/status/counters/faults/timestamps cannot
-        be patched. Row lock prevents disjoint concurrent patches overwriting omitted
-        fields. Audit failure rolls back the edit.
+      description: Fleet managers only. Partial metadata edit; omitted fields are preserved. Identity/organisation/status/counters/faults/timestamps
+        cannot be patched. Row lock prevents disjoint concurrent patches overwriting omitted fields. Audit failure
+        rolls back the edit.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -531,8 +506,7 @@ paths:
                   updated_at: '2026-10-29T07:00:00Z'
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -556,9 +530,9 @@ paths:
       tags:
       - Registry
       summary: Remove a drone registration
-      description: Fleet managers only. Existing audit history remains. Accepted telemetry
-        prevents deletion with 409; the deletion audit entry also rolls back. Repeating
-        deletion of a missing registration returns 404. Request body is ignored.
+      description: Fleet managers only. Existing audit history remains. Accepted telemetry prevents deletion with
+        409; the deletion audit entry also rolls back. Repeating deletion of a missing registration returns 404.
+        Request body is ignored.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -569,8 +543,7 @@ paths:
           description: Registration removed; audit history retained.
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -594,8 +567,8 @@ paths:
       tags:
       - Telemetry
       summary: Read drone telemetry history
-      description: Tenant-scoped canonical observations ordered by observed_at descending.
-        Unknown/repeated query parameters are rejected.
+      description: Tenant-scoped canonical observations ordered by observed_at descending. Unknown/repeated query
+        parameters are rejected.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -632,8 +605,7 @@ paths:
                   has_more: false
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -652,17 +624,14 @@ paths:
       tags:
       - Telemetry
       summary: Ingest one normalized telemetry observation
-      description: Fleet-manager manual/testing endpoint, not a public vendor webhook.
-        Source must match the registered vendor except csv fallback. Identity is tenant/drone/source/event_id
-        across all time chunks. Exact canonical retries return 200 without changing
-        freshness or counters; changed content under the same ID or another event
-        at the same drone timestamp returns 409. Delayed observations must fit monotonic
-        counters between both temporal neighbours and do not replace newer projections.
-        Latest updates preserve existing grounding. Observation, receipt, and projection
-        commit together. Invalid submissions to an owned drone are durably logged
-        as reason codes and received-byte hashes (no raw imagery/payload); logging
-        failure returns 503. Transport/authentication/origin failures are not rejection
-        records. No adapter polling, bounded queue, freshness-expiry worker, or maintenance
+      description: Fleet-manager manual/testing endpoint, not a public vendor webhook. Source must match the registered
+        vendor except csv fallback. Identity is tenant/drone/source/event_id across all time chunks. Exact canonical
+        retries return 200 without changing freshness or counters; changed content under the same ID or another
+        event at the same drone timestamp returns 409. Delayed observations must fit monotonic counters between
+        both temporal neighbours and do not replace newer projections. Latest updates preserve existing grounding.
+        Observation, receipt, and projection commit together. Invalid submissions to an owned drone are durably
+        logged as reason codes and received-byte hashes (no raw imagery/payload); logging failure returns 503. Transport/authentication/origin
+        failures are not rejection records. No adapter polling, bounded queue, freshness-expiry worker, or maintenance
         action is implied.
       x-implementation-status: implemented
       x-allowed-roles:
@@ -690,8 +659,7 @@ paths:
               speed_mps: 4.5
       responses:
         '201':
-          description: Fresh observation accepted; latest_updated may be false for
-            delayed history.
+          description: Fresh observation accepted; latest_updated may be false for delayed history.
           content:
             application/json:
               schema:
@@ -715,14 +683,12 @@ paths:
                   received_at: '2026-10-29T07:00:01Z'
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
         '200':
-          description: Exact retry of an accepted canonical observation; no new writes
-            or projection update.
+          description: Exact retry of an accepted canonical observation; no new writes or projection update.
           content:
             application/json:
               schema:
@@ -746,14 +712,12 @@ paths:
                   received_at: '2026-10-29T07:00:01Z'
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
         '409':
-          description: Conflicting source-event content or occupied drone observation
-            time. Rejection logged.
+          description: Conflicting source-event content or occupied drone observation time. Rejection logged.
           content:
             application/json:
               schema:
@@ -763,14 +727,12 @@ paths:
                 code: event_conflict
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
         '413':
-          description: Body exceeds 16 KiB; bounded-prefix rejection digest logged
-            for the owned drone.
+          description: Body exceeds 16 KiB; bounded-prefix rejection digest logged for the owned drone.
           content:
             application/json:
               schema:
@@ -780,14 +742,13 @@ paths:
                 code: body_too_large
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
         '422':
-          description: Malformed/extra/unknown JSON, missing fields, invalid ranges/time,
-            source mismatch, or counter regression. Rejection logged.
+          description: Malformed/extra/unknown JSON, missing fields, invalid ranges/time, source mismatch, or counter
+            regression. Rejection logged.
           content:
             application/json:
               schema:
@@ -797,8 +758,7 @@ paths:
                 code: counter_regression
           headers:
             Cache-Control:
-              description: Responses with JSON bodies and authenticated-handler responses
-                are not cached.
+              description: Responses with JSON bodies and authenticated-handler responses are not cached.
               schema:
                 type: string
                 const: no-store
@@ -830,15 +790,13 @@ paths:
       - fleet_manager
       - pilot
       - maintenance_technician
-      description: 'Tenant-owned drone only. An unconfigured drone returns connector:
-        null. Runtime status is a timestamped snapshot; stale supervisors show stopped
-        after ten seconds. Shared profiles are simulated; live profiles are restricted
-        to their operator-configured organisation.'
+      description: 'Tenant-owned drone only. An unconfigured drone returns connector: null. Runtime status is a
+        timestamped snapshot; stale supervisors show stopped after ten seconds. Shared profiles are simulated; live
+        profiles are restricted to their operator-configured organisation.'
       responses:
         '200':
-          description: Connector settings, allowed profiles and last observed worker
-            health. Private endpoints, paths, actor IDs and credential references
-            are omitted.
+          description: Connector settings, allowed profiles and last observed worker health. Private endpoints,
+            paths, actor IDs and credential references are omitted.
           content:
             application/json:
               schema:
@@ -871,13 +829,11 @@ paths:
       summary: Save, restart or disable a managed connection
       x-allowed-roles:
       - fleet_manager
-      description: Fleet manager only. Save a trusted operator profile reference;
-        arbitrary endpoints, paths and secrets are forbidden. Every save advances
-        the generation and atomically audits settings. Enabled settings start or restart
-        a worker; disabled settings fence old-generation writes before the response
-        completes. Supervision begins asynchronously. CSV completion persists until
-        another save; enabled continuous sources resume after supervisor restart.
-        An existing unavailable profile may still be disabled.
+      description: Fleet manager only. Save a trusted operator profile reference; arbitrary endpoints, paths and
+        secrets are forbidden. Every save advances the generation and atomically audits settings. Enabled settings
+        start or restart a worker; disabled settings fence old-generation writes before the response completes.
+        Supervision begins asynchronously. CSV completion persists until another save; enabled continuous sources
+        resume after supervisor restart. An existing unavailable profile may still be disabled.
       parameters:
       - $ref: '#/components/parameters/Origin'
       x-max-body-bytes: 4096
@@ -892,9 +848,8 @@ paths:
               enabled: true
       responses:
         '200':
-          description: Connector settings, allowed profiles and last observed worker
-            health. Private endpoints, paths, actor IDs and credential references
-            are omitted.
+          description: Connector settings, allowed profiles and last observed worker health. Private endpoints,
+            paths, actor IDs and credential references are omitted.
           content:
             application/json:
               schema:
@@ -934,14 +889,13 @@ paths:
       - fleet_manager
       - pilot
       - maintenance_technician
-      description: Own-tenant aircraft only. Existing unverified totals remain unknown
-        until documented or provided by an eligible source. ArduPilot/SITL echoes
-        preserve baseline provenance. Telemetry and simulation labels describe the
-        source, not independently verified hardware measurements.
+      description: Own-tenant aircraft only. Existing unverified totals remain unknown until documented or provided
+        by an eligible source. ArduPilot/SITL echoes preserve baseline provenance. Telemetry and simulation labels
+        describe the source, not independently verified hardware measurements.
       responses:
         '200':
-          description: Current cumulative drone total and provenance; this does not
-            report individual battery-pack history.
+          description: Current cumulative drone total and provenance; this does not report individual battery-pack
+            history.
           content:
             application/json:
               schema:
@@ -974,14 +928,12 @@ paths:
       x-allowed-roles:
       - fleet_manager
       - maintenance_technician
-      description: Own-tenant active manager or technician only. Requires a source/reference
-        and matching expected total/revision. Totals cannot decrease. The reading,
-        durable temporal boundary, current provenance, connector baseline revision
-        and before/after audit commit atomically. Telemetry freshness, flight counters
-        and grounding are unchanged. Old managed workers are immediately fenced and
-        active workers reload the baseline asynchronously. Historical telemetry and
-        future observations must respect manual boundaries; exact accepted retries
-        remain idempotent.
+      description: Own-tenant active manager or technician only. Requires a source/reference and matching expected
+        total/revision. Totals cannot decrease. The reading, durable temporal boundary, current provenance, connector
+        baseline revision and before/after audit commit atomically. Telemetry freshness, flight counters and grounding
+        are unchanged. Old managed workers are immediately fenced and active workers reload the baseline asynchronously.
+        Historical telemetry and future observations must respect manual boundaries; exact accepted retries remain
+        idempotent.
       parameters:
       - $ref: '#/components/parameters/Origin'
       x-max-body-bytes: 4096
@@ -998,8 +950,8 @@ paths:
               reason: Verified service log B-207
       responses:
         '200':
-          description: Current cumulative drone total and provenance; this does not
-            report individual battery-pack history.
+          description: Current cumulative drone total and provenance; this does not report individual battery-pack
+            history.
           content:
             application/json:
               schema:
@@ -1022,8 +974,8 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
         '409':
-          description: Total/revision changed, total decreased, or reading contradicts
-            known future observations. Reload before retrying.
+          description: Total/revision changed, total decreased, or reading contradicts known future observations.
+            Reload before retrying.
           content:
             application/json:
               schema:
@@ -1035,9 +987,8 @@ paths:
       operationId: listMissions
       tags:
       - Missions
-      description: Managers see all organisation missions. Pilots see their assigned
-        missions. Results include past and cancelled missions and current drone status,
-        ordered by descending start time and ID.
+      description: Managers see all organisation missions. Pilots see their assigned missions. Results include past
+        and cancelled missions and current drone status, ordered by descending start time and ID.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1064,8 +1015,8 @@ paths:
       operationId: createMission
       tags:
       - Missions
-      description: Schedule a mission. Pilots can only assign themselves. Adjacent
-        booking windows may share an endpoint.
+      description: Schedule a mission. Pilots can only assign themselves. Adjacent booking windows may share an
+        endpoint.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1094,8 +1045,7 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
         '409':
-          description: Drone or pilot already booked, drone grounded, pilot ineligible,
-            or mission cancelled.
+          description: Drone or pilot already booked, drone grounded, pilot ineligible, or mission cancelled.
           content:
             application/json:
               schema:
@@ -1107,9 +1057,9 @@ paths:
       operationId: listMissionAssignmentOptions
       tags:
       - Missions
-      description: Lists organisation aircraft and pilots for the mission screen.
-        Pilots only receive their own pilot option. Grounded aircraft and historically
-        assigned users who can no longer be assigned are marked ineligible.
+      description: Lists organisation aircraft and pilots for the mission screen. Pilots only receive their own
+        pilot option. Grounded aircraft and historically assigned users who can no longer be assigned are marked
+        ineligible.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1144,8 +1094,8 @@ paths:
       operationId: updateMission
       tags:
       - Missions
-      description: Replace all editable fields on an active mission. Pilots can edit
-        only missions assigned to themselves and must remain the assigned pilot.
+      description: Replace all editable fields on an active mission. Pilots can edit only missions assigned to themselves
+        and must remain the assigned pilot.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1167,8 +1117,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MissionResponse'
         '404':
-          description: Mission outside the caller’s assignment or organisation, or
-            missing.
+          description: Mission outside the caller’s assignment or organisation, or missing.
           content:
             application/json:
               schema:
@@ -1182,8 +1131,7 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
         '409':
-          description: Drone or pilot already booked, drone grounded, pilot ineligible,
-            or mission cancelled.
+          description: Drone or pilot already booked, drone grounded, pilot ineligible, or mission cancelled.
           content:
             application/json:
               schema:
@@ -1195,8 +1143,8 @@ paths:
       operationId: cancelMission
       tags:
       - Missions
-      description: Cancel a mission and release its bookings. Repeated cancellation
-        succeeds without another audit event.
+      description: Cancel a mission and release its bookings. Repeated cancellation succeeds without another audit
+        event.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1210,8 +1158,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
-          description: Mission outside the caller’s assignment or organisation, or
-            missing.
+          description: Mission outside the caller’s assignment or organisation, or missing.
           content:
             application/json:
               schema:
@@ -1227,8 +1174,8 @@ paths:
       operationId: listAuditEvents
       tags:
       - Audit
-      description: Fleet managers see their own organisation's events. System administrators
-        must select an organisation. Results are ordered by descending event ID.
+      description: Fleet managers see their own organisation's events. System administrators must select an organisation.
+        Results are ordered by descending event ID.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1288,8 +1235,8 @@ paths:
   /api/v1/flight-summary:
     post:
       operationId: generateFlightSummary
-      description: Builds a daily UTC summary from the fleet manager's organisation
-        telemetry. Optional Claude wording uses only aggregate counts.
+      description: Builds a daily UTC summary from the fleet manager's organisation telemetry. Optional Claude wording
+        uses only aggregate counts.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1313,8 +1260,8 @@ paths:
                   default: false
       responses:
         '200':
-          description: Observed activity with per-aircraft supporting telemetry ranges.
-            Anthropic failures preserve the computed facts.
+          description: Observed activity with per-aircraft supporting telemetry ranges. Anthropic failures preserve
+            the computed facts.
           content:
             application/json:
               schema:
@@ -1332,10 +1279,9 @@ paths:
   /api/v1/fleet-qa:
     post:
       operationId: askFleetQuestion
-      description: Sends a question and a limited selection of aircraft, mission,
-        and flight telemetry records from the authenticated organisation to Anthropic.
-        Each organisation shares a limit of 20 provider attempts per UTC day, including
-        failed attempts.
+      description: Sends a question and a limited selection of aircraft, mission, and flight telemetry records from
+        the authenticated organisation to Anthropic. Each organisation shares a limit of 20 provider attempts per
+        UTC day, including failed attempts.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1357,8 +1303,7 @@ paths:
                   maxLength: 500
       responses:
         '200':
-          description: Answer with cited sources, insufficient data, daily limit reached,
-            or temporarily unavailable.
+          description: Answer with cited sources, insufficient data, daily limit reached, or temporarily unavailable.
           content:
             application/json:
               schema:
@@ -1374,8 +1319,7 @@ paths:
   /api/v1/flight-summary/schedule:
     get:
       operationId: getFlightSummarySchedule
-      description: Reads the authenticated organisation's daily delivery setting and
-        its latest in-app report.
+      description: Reads the authenticated organisation's daily delivery setting and its latest in-app report.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1394,9 +1338,8 @@ paths:
           $ref: '#/components/responses/Unavailable'
     put:
       operationId: updateFlightSummarySchedule
-      description: Enables or disables automatic in-app delivery for the authenticated
-        organisation. Enabled organisations receive the previous UTC day's report
-        after midnight. Claude receives aggregate counts when configured.
+      description: Enables or disables automatic in-app delivery for the authenticated organisation. Enabled organisations
+        receive the previous UTC day's report after midnight. Claude receives aggregate counts when configured.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1427,14 +1370,269 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/drones/{id}/maintenance:
+    get:
+      operationId: getDroneMaintenance
+      tags:
+      - Maintenance
+      summary: Get maintenance overview for a drone.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      - maintenance_technician
+      responses:
+        '200':
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/drones/{id}/maintenance/threshold:
+    put:
+      operationId: updateMaintenanceThreshold
+      tags:
+      - Maintenance
+      summary: Update a drone maintenance threshold.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      responses:
+        '200': &id001
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+        '201': *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/drones/{id}/maintenance/issues:
+    post:
+      operationId: reportMaintenanceIssue
+      tags:
+      - Maintenance
+      summary: Report a maintenance issue for a drone.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      responses:
+        '200':
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+        '201':
+          description: Resource created.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/drones/{id}/maintenance/services:
+    post:
+      operationId: recordMaintenanceService
+      tags:
+      - Maintenance
+      summary: Record completed maintenance service.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      responses:
+        '200':
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+        '201':
+          description: Resource created.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/maintenance/notifications:
+    get:
+      operationId: listMaintenanceNotifications
+      tags:
+      - Maintenance
+      summary: List maintenance notifications.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      - maintenance_technician
+      responses:
+        '200':
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+  /api/v1/maintenance/notifications/{id}/read:
+    post:
+      operationId: markMaintenanceNotificationRead
+      tags:
+      - Maintenance
+      summary: Mark a maintenance notification as read.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      responses:
+        '200': &id002
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+        '201': *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
+  /api/v1/missions/alternatives:
+    get:
+      operationId: suggestAlternateAircraft
+      tags:
+      - Missions
+      summary: Suggest up to 20 aircraft across manufacturers and models with fresh available status, no open maintenance
+        alerts, and no overlapping bookings. Pilot conflicts return pilot_available false. An editable mission_id
+        excludes that mission from conflict checks. Suggestions reserve nothing; Save rechecks booking and grounding.
+      description: Suggest up to 20 aircraft across manufacturers and models with fresh available status, no open
+        maintenance alerts, and no overlapping bookings. Pilot conflicts return pilot_available false. An editable
+        mission_id excludes that mission from conflict checks. Suggestions reserve nothing; Save rechecks booking
+        and grounding.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      parameters:
+      - in: query
+        name: drone_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: pilot_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mission_id
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: starts_at
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: ends_at
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlternateAircraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/v1/maintenance/alerts:
     get:
       operationId: listMaintenanceAlerts
       tags:
       - Maintenance
       summary: List maintenance alerts
-      description: List the latest alerts for the authenticated organisation. Reading
-        a notification does not acknowledge an alert.
+      description: List the latest alerts for the authenticated organisation. Reading a notification does not acknowledge
+        an alert.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1452,7 +1650,7 @@ paths:
                   alerts:
                     type: array
                     items:
-                      $ref: '#/components/schemas/MaintenanceAlert'
+                      $ref: '#/components/schemas/LifecycleAlert'
         '401':
           description: Authentication required
     post:
@@ -1460,8 +1658,8 @@ paths:
       tags:
       - Maintenance
       summary: Create a maintenance alert
-      description: Producer handoff for telemetry and notification systems. Notification
-        read state is separate from alert acknowledgement.
+      description: Producer handoff for telemetry and notification systems. Notification read state is separate
+        from alert acknowledgement.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1506,7 +1704,7 @@ paths:
                 - alert
                 properties:
                   alert:
-                    $ref: '#/components/schemas/MaintenanceAlert'
+                    $ref: '#/components/schemas/LifecycleAlert'
         '400':
           description: Invalid request
         '401':
@@ -1517,8 +1715,7 @@ paths:
       tags:
       - Maintenance
       summary: Acknowledge a maintenance alert
-      description: Acknowledge an open alert. This does not resolve the alert or mark
-        its notification as read.
+      description: Acknowledge an open alert. This does not resolve the alert or mark its notification as read.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1542,7 +1739,7 @@ paths:
                 - alert
                 properties:
                   alert:
-                    $ref: '#/components/schemas/MaintenanceAlert'
+                    $ref: '#/components/schemas/LifecycleAlert'
         '404':
           description: Alert not found
         '409':
@@ -1565,6 +1762,14 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+        description: Offset into a page of at most 100 retirement records.
       responses:
         '200':
           description: Battery retirement history
@@ -1586,8 +1791,8 @@ paths:
       tags:
       - Maintenance
       summary: Record battery retirement
-      description: Create a permanent retirement record, snapshotting the drone's
-        current cycle count and configured rated cycles.
+      description: Create a permanent retirement record, snapshotting the drone's current cycle count and configured
+        rated cycles.
       x-implementation-status: implemented
       x-allowed-roles:
       - fleet_manager
@@ -1634,24 +1839,55 @@ paths:
           description: Invalid request
         '404':
           description: Drone not found
+  /api/v1/maintenance/alerts/{id}/resolve:
+    post:
+      operationId: resolveMaintenanceAlert
+      tags:
+      - Maintenance
+      summary: Resolve a maintenance alert.
+      description: Implemented maintenance endpoint. Request and response details are enforced by the backend handler.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - maintenance_technician
+      responses:
+        '200': &id003
+          description: Request completed successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Maintenance service unavailable.
+        '201': *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Origin'
 components:
   securitySchemes:
     SessionCookie:
       type: apiKey
       in: cookie
       name: aerosync_session
-      description: Opaque server-side session token issued by login. Use cookie storage;
-        never localStorage or client-generated role/tenant claims. HttpOnly, SameSite=Strict,
-        Path=/api; Secure in production.
+      description: Opaque server-side session token issued by login. Use cookie storage; never localStorage or client-generated
+        role/tenant claims. HttpOnly, SameSite=Strict, Path=/api; Secure in production.
   parameters:
     Origin:
       name: Origin
       in: header
       required: true
-      description: Exact configured APP_ORIGIN, including scheme and port, without
-        a trailing slash. Browser-generated; clients cannot choose arbitrary origins.
-        No CORS access is enabled. Cross-site fetch metadata is rejected even when
-        this value matches.
+      description: Exact configured APP_ORIGIN, including scheme and port, without a trailing slash. Browser-generated;
+        clients cannot choose arbitrary origins. No CORS access is enabled. Cross-site fetch metadata is rejected
+        even when this value matches.
       schema:
         type: string
         format: uri
@@ -1682,8 +1918,7 @@ components:
         minimum: 0
         maximum: 1000000
         default: 0
-      description: Rows to skip. Must not be repeated; offset pages may shift after
-        concurrent insertions/deletions.
+      description: Rows to skip. Must not be repeated; offset pages may shift after concurrent insertions/deletions.
     VendorFilter:
       name: vendor
       in: query
@@ -1695,16 +1930,15 @@ components:
       in: query
       schema:
         $ref: '#/components/schemas/DroneStatus'
-      description: Effective operational status including read-time stale/unseen expiry;
-        at most once.
+      description: Effective operational status including read-time stale/unseen expiry; at most once.
     Search:
       name: q
       in: query
       schema:
         type: string
         maxLength: 200
-      description: Trimmed, case-insensitive literal substring across name/model/serial.
-        Percent, underscore, and backslash are literal; NUL is rejected. At most once.
+      description: Trimmed, case-insensitive literal substring across name/model/serial. Percent, underscore, and
+        backslash are literal; NUL is rejected. At most once.
     MissionID:
       in: path
       name: id
@@ -1730,8 +1964,8 @@ components:
         default: 0
   responses:
     BadRequest:
-      description: Invalid request body, UUID, or query parameters. Registry/auth
-        JSON parsing and their 4 KiB body-limit failures return 400.
+      description: Invalid request body, UUID, or query parameters. Registry/auth JSON parsing and their 4 KiB body-limit
+        failures return 400.
       content:
         application/json:
           schema:
@@ -1739,8 +1973,8 @@ components:
           example:
             error: Invalid request body
     Unauthorized:
-      description: Missing, expired, revoked, or invalid session. Login also uses
-        401 for unknown/inactive accounts and incorrect credentials.
+      description: Missing, expired, revoked, or invalid session. Login also uses 401 for unknown/inactive accounts
+        and incorrect credentials.
       content:
         application/json:
           schema:
@@ -1749,14 +1983,12 @@ components:
             error: Sign in to continue
       headers:
         Set-Cookie:
-          description: Host-only opaque session cookie. HttpOnly, SameSite=Strict,
-            Path=/api. Secure in production; omitted only for configured localhost
-            development. Password changes/logout clear it.
+          description: Host-only opaque session cookie. HttpOnly, SameSite=Strict, Path=/api. Secure in production;
+            omitted only for configured localhost development. Password changes/logout clear it.
           schema:
             type: string
     Forbidden:
-      description: 'Role denied, invalid account scope, missing/disallowed Origin,
-        or Sec-Fetch-Site: cross-site.'
+      description: 'Role denied, invalid account scope, missing/disallowed Origin, or Sec-Fetch-Site: cross-site.'
       content:
         application/json:
           schema:
@@ -1764,8 +1996,8 @@ components:
           example:
             error: Your role cannot access this resource
     NotFound:
-      description: Drone missing from the authenticated organisation. Foreign-organisation
-        IDs deliberately return the same 404.
+      description: Drone missing from the authenticated organisation. Foreign-organisation IDs deliberately return
+        the same 404.
       content:
         application/json:
           schema:
@@ -1773,8 +2005,8 @@ components:
           example:
             error: Drone not found
     Conflict:
-      description: Duplicate organisation/vendor/serial identity or a related record
-        preventing deletion (including accepted telemetry history).
+      description: Duplicate organisation/vendor/serial identity or a related record preventing deletion (including
+        accepted telemetry history).
       content:
         application/json:
           schema:
@@ -1790,8 +2022,8 @@ components:
           example:
             error: Content-Type must be application/json
     TooManyRequests:
-      description: More than 10 login/password attempts per minute from the socket
-        IP, per API process. Forwarded client-IP headers are not trusted.
+      description: More than 10 login/password attempts per minute from the socket IP, per API process. Forwarded
+        client-IP headers are not trusted.
       content:
         application/json:
           schema:
@@ -1800,15 +2032,14 @@ components:
             error: Too many attempts. Try again in a minute.
       headers:
         Retry-After:
-          description: Seconds before retrying. IP throttling uses 60; exhausted password-operation
-            slots use 1. May be absent on storage-related 503 responses.
+          description: Seconds before retrying. IP throttling uses 60; exhausted password-operation slots use 1.
+            May be absent on storage-related 503 responses.
           schema:
             type: string
             pattern: ^\d+$
           example: '1'
     Unavailable:
-      description: Storage unavailable or a required transactional write failed; mutation
-        is not partially committed.
+      description: Storage unavailable or a required transactional write failed; mutation is not partially committed.
       content:
         application/json:
           schema:
@@ -1816,8 +2047,7 @@ components:
           example:
             error: Service is temporarily unavailable
     AuthUnavailable:
-      description: Authentication storage failed or all four concurrent password-operation
-        slots are busy.
+      description: Authentication storage failed or all four concurrent password-operation slots are busy.
       content:
         application/json:
           schema:
@@ -1826,8 +2056,8 @@ components:
             error: Authentication is temporarily unavailable
       headers:
         Retry-After:
-          description: Seconds before retrying. IP throttling uses 60; exhausted password-operation
-            slots use 1. May be absent on storage-related 503 responses.
+          description: Seconds before retrying. IP throttling uses 60; exhausted password-operation slots use 1.
+            May be absent on storage-related 503 responses.
           schema:
             type: string
             pattern: ^\d+$
@@ -1853,12 +2083,11 @@ components:
       pattern: ^[a-z][a-z0-9_]{0,31}$
       not:
         const: csv
-      description: Operator-installed vendor code from the registry response catalog.
-        CSV is a simulated test/fallback source, not a vendor.
+      description: Operator-installed vendor code from the registry response catalog. CSV is a simulated test/fallback
+        source, not a vendor.
     DroneStatus:
-      description: Registry reads compute unknown for stale/unseen telemetry (configurable
-        threshold, default 30s); grounded takes precedence. Historical sample status
-        is preserved.
+      description: Registry reads compute unknown for stale/unseen telemetry (configurable threshold, default 30s);
+        grounded takes precedence. Historical sample status is preserved.
       type: string
       enum:
       - available
@@ -1866,6 +2095,416 @@ components:
       - in_mission
       - grounded
       - unknown
+    MaintenanceThreshold:
+      type: object
+      description: Set the lifetime service threshold; null or omitted due_seconds disables it.
+      additionalProperties: false
+      properties:
+        due_seconds:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+    MaintenanceIssueInput:
+      type: object
+      additionalProperties: false
+      required:
+      - description
+      - severity
+      properties:
+        description:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+    MaintenanceServiceInput:
+      type: object
+      additionalProperties: false
+      required:
+      - summary
+      properties:
+        summary:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        resolve_issue_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          uniqueItems: true
+        release_grounding:
+          type: boolean
+    MaintenanceAlert:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - code
+      - severity
+      - message
+      - resolved_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        code:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+          - emergency
+        message:
+          type: string
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 2
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - resolved
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        escalated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    MaintenanceIssue:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - reporter_id
+      - description
+      - severity
+      - resolved_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        reporter_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+        resolved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    MaintenanceService:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - technician_id
+      - summary
+      - flight_time_seconds
+      - battery_cycles
+      - resolved_issue_ids
+      - released_grounding
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        technician_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        flight_time_seconds:
+          type: integer
+        battery_cycles:
+          type: integer
+        resolved_issue_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        released_grounding:
+          type: boolean
+    MaintenanceNotification:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organisation_id
+      - drone_id
+      - created_at
+      - recipient_id
+      - alert_id
+      - message
+      - severity
+      - read_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        recipient_id:
+          type: string
+          format: uuid
+        alert_id:
+          type: string
+          format: uuid
+        message:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+          - emergency
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 2
+    MaintenanceOverview:
+      type: object
+      additionalProperties: false
+      required:
+      - drone_id
+      - status
+      - flight_time_seconds
+      - battery_cycles
+      - due_seconds
+      - battery_rated_cycles
+      - battery_alert_fraction
+      - alerts
+      - issues
+      - services
+      properties:
+        drone_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/DroneStatus'
+        flight_time_seconds:
+          type: integer
+        battery_cycles:
+          type: integer
+        due_seconds:
+          type:
+          - integer
+          - 'null'
+        battery_rated_cycles:
+          type:
+          - integer
+          - 'null'
+        battery_alert_fraction:
+          type: number
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceAlert'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceIssue'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceService'
+    AlternateAircraft:
+      type: object
+      additionalProperties: false
+      required:
+      - drones
+      - pilot_available
+      properties:
+        drones:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - name
+            - eligible
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              eligible:
+                type: boolean
+        pilot_available:
+          type: boolean
+    LifecycleAlert:
+      type: object
+      required:
+      - id
+      - drone_id
+      - title
+      - description
+      - severity
+      - status
+      - escalation_level
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+          - emergency
+        status:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - resolved
+        escalation_level:
+          type: integer
+          minimum: 0
+          maximum: 2
+        created_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        escalated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    BatteryRetirement:
+      type: object
+      required:
+      - id
+      - drone_id
+      - battery_serial
+      - cycles_at_retirement
+      - reason
+      - retired_at
+      - retired_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        drone_id:
+          type: string
+          format: uuid
+        battery_serial:
+          type: string
+        cycles_at_retirement:
+          type: integer
+          minimum: 0
+        rated_cycles:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        reason:
+          type: string
+        retired_at:
+          type: string
+          format: date-time
+        retired_by:
+          type: string
+          format: uuid
     User:
       type: object
       additionalProperties: false
@@ -1884,8 +2523,7 @@ components:
           - string
           - 'null'
           format: uuid
-          description: Null only for system administrators; server-derived for all
-            tenant roles.
+          description: Null only for system administrators; server-derived for all tenant roles.
         name:
           type: string
           minLength: 1
@@ -1929,13 +2567,12 @@ components:
       properties:
         email:
           type: string
-          description: Canonical email recommended. Server trims and lowercases before
-            lookup.
+          description: Canonical email recommended. Server trims and lowercases before lookup.
         password:
           type: string
           writeOnly: true
-          description: Existing account password; no new-password minimum is imposed
-            at login. bcrypt input is limited to 72 UTF-8 bytes.
+          description: Existing account password; no new-password minimum is imposed at login. bcrypt input is limited
+            to 72 UTF-8 bytes.
     PasswordChangeRequest:
       type: object
       additionalProperties: false
@@ -1949,8 +2586,8 @@ components:
         new_password:
           type: string
           writeOnly: true
-          description: 12–72 UTF-8 bytes, different from the current password. Byte
-            length is checked by the server, not JSON Schema character length.
+          description: 12–72 UTF-8 bytes, different from the current password. Byte length is checked by the server,
+            not JSON Schema character length.
           x-minBytes: 12
           x-maxBytes: 72
     DroneCreate:
@@ -1979,11 +2616,9 @@ components:
           minLength: 1
           maxLength: 200
           pattern: ^[^\x00-\x1f\x7f-\x9f]+$
-          description: Case-sensitive; unique within the authenticated organisation/vendor
-            pair.
-      description: Canonical metadata. Server trims strings and lowercases vendor
-        codes before validating normalized 1–200 character values. No client-controlled
-        tenant, status, counters, or telemetry timestamp.
+          description: Case-sensitive; unique within the authenticated organisation/vendor pair.
+      description: Canonical metadata. Server trims strings and lowercases vendor codes before validating normalized
+        1–200 character values. No client-controlled tenant, status, counters, or telemetry timestamp.
     DronePatch:
       type: object
       additionalProperties: false
@@ -2007,8 +2642,8 @@ components:
           maxLength: 200
           pattern: ^[^\x00-\x1f\x7f-\x9f]+$
       minProperties: 1
-      description: Nonempty subset of metadata fields. Omitted fields are preserved;
-        null values and operational/identity fields are rejected.
+      description: Nonempty subset of metadata fields. Omitted fields are preserved; null values and operational/identity
+        fields are rejected.
     Drone:
       type: object
       additionalProperties: false
@@ -2063,8 +2698,7 @@ components:
           format: int64
           minimum: 0
           maximum: 9223372036854775807
-          description: Cumulative drone battery-cycle total; read-only, not a per-battery
-            lifecycle record.
+          description: Cumulative drone battery-cycle total; read-only, not a per-battery lifecycle record.
         fault_flags:
           type: array
           maxItems: 32
@@ -2076,8 +2710,8 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Latest accepted observation instant; null before telemetry.
-            Registry edits do not advance freshness.
+          description: Latest accepted observation instant; null before telemetry. Registry edits do not advance
+            freshness.
         created_at:
           type: string
           format: date-time
@@ -2141,10 +2775,9 @@ components:
           $ref: '#/components/schemas/Pagination'
     NormalizedTelemetry:
       $ref: ./schemas/telemetry.schema.json
-      description: Shared schema in SI units. Runtime also enforces at most five minutes
-        future clock skew, registered-vendor matching, idempotency, and monotonic
-        counter history. Fault flags are explicit; missing/null counters and fault_flags
-        are invalid.
+      description: Shared schema in SI units. Runtime also enforces at most five minutes future clock skew, registered-vendor
+        matching, idempotency, and monotonic counter history. Fault flags are explicit; missing/null counters and
+        fault_flags are invalid.
     TelemetrySample:
       type: object
       additionalProperties: false
@@ -2216,9 +2849,8 @@ components:
           properties:
             latitude:
               type: number
-      description: Stored canonical observation. Optional measurements are emitted
-        as null when absent. Times are UTC, truncated to microseconds; fault flags
-        are sorted and deduplicated.
+      description: Stored canonical observation. Optional measurements are emitted as null when absent. Times are
+        UTC, truncated to microseconds; fault flags are sorted and deduplicated.
     TelemetryResult:
       type: object
       additionalProperties: false
@@ -2231,8 +2863,8 @@ components:
           type: boolean
         latest_updated:
           type: boolean
-          description: False for exact retries and delayed observations. Existing
-            grounding takes precedence over incoming availability.
+          description: False for exact retries and delayed observations. Existing grounding takes precedence over
+            incoming availability.
         sample:
           $ref: '#/components/schemas/TelemetrySample'
     TelemetryPage:
@@ -2456,8 +3088,7 @@ components:
           type: string
           minLength: 5
           maxLength: 500
-          description: Trimmed, single-line human source or reference; control characters
-            are rejected.
+          description: Trimmed, single-line human source or reference; control characters are rejected.
     CycleBaselineResponse:
       type: object
       additionalProperties: false
@@ -2489,8 +3120,7 @@ components:
       - location
       - starts_at
       - ends_at
-      description: Location and rationale are trimmed. The end must be after the start
-        at microsecond precision.
+      description: Location and rationale are trimmed. The end must be after the start at microsecond precision.
       properties:
         drone_id:
           type: string
@@ -2787,97 +3417,6 @@ components:
               delivered_at:
                 type: string
                 format: date-time
-    MaintenanceAlert:
-      type: object
-      required:
-      - id
-      - drone_id
-      - title
-      - description
-      - severity
-      - status
-      - escalation_level
-      - created_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        drone_id:
-          type: string
-          format: uuid
-        title:
-          type: string
-        description:
-          type: string
-        severity:
-          type: string
-          enum:
-          - warning
-          - critical
-          - emergency
-        status:
-          type: string
-          enum:
-          - open
-          - acknowledged
-          - resolved
-        escalation_level:
-          type: integer
-          minimum: 0
-          maximum: 2
-        created_at:
-          type: string
-          format: date-time
-        acknowledged_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-        acknowledged_by:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        escalated_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-    BatteryRetirement:
-      type: object
-      required:
-      - id
-      - drone_id
-      - battery_serial
-      - cycles_at_retirement
-      - reason
-      - retired_at
-      - retired_by
-      properties:
-        id:
-          type: string
-          format: uuid
-        drone_id:
-          type: string
-          format: uuid
-        battery_serial:
-          type: string
-        cycles_at_retirement:
-          type: integer
-          minimum: 0
-        rated_cycles:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-        reason:
-          type: string
-        retired_at:
-          type: string
-          format: date-time
-        retired_by:
-          type: string
-          format: uuid
 x-nfr-08:
   implemented:
   - ArduPilot MAVLink adapter verified against SITL (separate operator process)
