@@ -1,3 +1,4 @@
+import { t } from './locales';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -82,8 +83,8 @@ export function TelemetryMap({ aircraft, selectedId, selectedPosition, history, 
   function locate() { if (selectedPosition) map.current?.setView([selectedPosition.latitude, selectedPosition.longitude], 17); }
 
   return <div className="map-canvas-wrap">
-    <div className="map-tools"><button className="secondary" disabled={!aircraft.length} onClick={fit}>Fit aircraft</button><button className="secondary" disabled={!selectedPosition} onClick={locate}>Locate selected</button></div>
-    <div ref={container} className="map-canvas" role="region" aria-label="Drone positions map. Select aircraft using the list for keyboard access." />
-    {tileError && <p className="map-tile-error" role="status">Basemap unavailable. Reported coordinates and aircraft details are still available.</p>}
+    <div className="map-tools"><button className="secondary" disabled={!aircraft.length} onClick={fit}>{t("fit_aircraft_9ecf4ce")}</button><button className="secondary" disabled={!selectedPosition} onClick={locate}>{t("locate_selected_46d4bbd")}</button></div>
+    <div ref={container} className="map-canvas" role="region" aria-label={t("drone_positions_map_select_aircraft_using_th_cb7a6d0")} />
+    {tileError && <p className="map-tile-error" role="status">{t("basemap_unavailable_reported_coordinates_and_4ee53d1")}</p>}
   </div>;
 }

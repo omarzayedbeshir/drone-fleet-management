@@ -1,3 +1,4 @@
+import { t } from './locales';
 import { useEffect, useMemo, useState } from 'react';
 import type { Drone } from './drones';
 import { droneApi, statusLabels } from './drones';
@@ -6,7 +7,7 @@ import { TelemetryMap } from './TelemetryMap';
 
 type Feed = { samples: TelemetrySample[]; more: boolean; error?: string };
 const timestamp = (value: string) => new Date(value).toLocaleString();
-const measurement = (value: number | null | undefined, unit: string) => value == null ? 'Not reported' : `${value.toFixed(1)} ${unit}`;
+const measurement = (value: number | null | undefined, unit: string) => value == null ? t("not_reported_98e8568") : `${value.toFixed(1)} ${unit}`;
 
 export function FleetMap({ drones }: { drones: Drone[] }) {
   const [feeds, setFeeds] = useState<Record<string, Feed>>({});
@@ -29,7 +30,7 @@ export function FleetMap({ drones }: { drones: Drone[] }) {
           const page = await readTelemetry(drone.id, controller.signal);
           results[drone.id] = { samples: page.samples, more: page.pagination.has_more };
         } catch (error) {
-          if (active) results[drone.id] = { samples: [], more: false, error: error instanceof Error ? error.message : 'Could not load telemetry' };
+          if (active) results[drone.id] = { samples: [], more: false, error: error instanceof Error ? error.message : t("could_not_load_telemetry_8b56856") };
         }
       }
     }
@@ -62,7 +63,7 @@ export function FleetMap({ drones }: { drones: Drone[] }) {
     void droneApi.get(selected.id, controller.signal).then(({ drone }) => {
       if (active) setCurrent({ id: selected.id, status: drone.status });
     }).catch(() => {
-      if (active) setCurrent({ id: selected.id, error: 'Current fleet status unavailable.' });
+      if (active) setCurrent({ id: selected.id, error: t("current_fleet_status_unavailable_86e7463") });
     });
     return () => { active = false; controller.abort(); };
   }, [selected?.id, refresh]);
@@ -77,50 +78,50 @@ export function FleetMap({ drones }: { drones: Drone[] }) {
     return position ? [{ drone, position }] : [];
   }), [drones, feeds]);
 
-  return <section className="fleet-map" aria-label="Fleet telemetry">
+  return <section className="fleet-map" aria-label={t("fleet_telemetry_64fda59")}>
     <div className="map-heading">
-      <div><h4>Position & telemetry</h4><p>Aircraft on this registry page · last 100 observations per aircraft</p></div>
+      <div><h4>{t("position_telemetry_0c62bf3")}</h4><p>{t("aircraft_on_this_registry_page_last_100_obse_37ee5ad")}</p></div>
       <div className="map-controls">
-        <span className="muted">Live · updates every 5s</span>
+        <span className="muted">{t("live_updates_every_5s_eedadf3")}</span>
         <button className="secondary" disabled={loading && !hasSnapshot} onClick={() => {
           if (loading) return;
           setRefresh(value => value + 1);
-        }}>Refresh telemetry</button>
+        }}>{t("refresh_telemetry_33d43db")}</button>
       </div>
     </div>
-    <p role="status" className={hasSnapshot ? 'sr-only' : 'map-refresh-status'}>{loading ? 'Updating telemetry…' : ''}</p>
+    <p role="status" className={hasSnapshot ? 'sr-only' : 'map-refresh-status'}>{loading ? t("updating_telemetry_e53bec8") : ''}</p>
     <div className="map-layout">
       <div className="map-main">
         <TelemetryMap aircraft={aircraft} selectedId={selected?.id ?? ''} selectedPosition={point} history={history} onSelect={setSelectedId} />
       </div>
-      <aside className="map-sidebar" aria-label="Aircraft telemetry details">
-        <label htmlFor="map-aircraft">Aircraft</label>
+      <aside className="map-sidebar" aria-label={t("aircraft_telemetry_details_c9c98db")}>
+        <label htmlFor="map-aircraft">{t("aircraft_8be95cf")}</label>
         <select id="map-aircraft" value={selected?.id ?? ''} onChange={event => setSelectedId(event.target.value)}>{drones.map(drone => <option key={drone.id} value={drone.id}>{drone.name}</option>)}</select>
         {selected && <>
           <h4>{selected.name}</h4><p className="serial">{selected.serial_number}</p>
-          <p>Current fleet status: <strong>{currentStatus?.status ? statusLabels[currentStatus.status] : currentStatus?.error ? 'Unavailable' : 'Checking…'}</strong></p>
+          <p>{t("current_fleet_status_bda38aa")}<strong>{currentStatus?.status ? statusLabels[currentStatus.status] : currentStatus?.error ? t("unavailable_2c9c1f7") : t("checking_820d600")}</strong></p>
           {currentStatus?.error && <p className="error">{currentStatus.error}</p>}
-          {currentStatus?.status === 'unknown' && <p className="map-notice">No recent telemetry. The readings and position below are historical; the aircraft’s current activity is unknown.</p>}
-          {currentStatus?.status === 'grounded' && <p className="map-notice">Grounded in the registry. Reported telemetry does not clear this restriction.</p>}
-          {feed?.error && <p className="error" role="alert">{feed.error}{sample ? ' Showing the last loaded readings.' : ''}</p>}
-          {!sample ? <p className="map-notice">{loading && !hasSnapshot ? 'Waiting for telemetry…' : 'No telemetry received. Start the adapter for this aircraft.'}</p> : <>
-            <p className="telemetry-time">Latest observation<br /><time dateTime={sample.observed_at}>{timestamp(sample.observed_at)}</time></p>
-            {sample.source === 'csv' && <p className="map-notice">Simulated / recorded telemetry</p>}
-            <p className="muted">Last stored observation. Reported status describes the aircraft at that time, not its current connection.</p>
+          {currentStatus?.status === 'unknown' && <p className="map-notice">{t("no_recent_telemetry_the_readings_and_positio_0843d86")}</p>}
+          {currentStatus?.status === 'grounded' && <p className="map-notice">{t("grounded_in_the_registry_reported_telemetry__34be1d3")}</p>}
+          {feed?.error && <p className="error" role="alert">{feed.error}{sample ? t("showing_the_last_loaded_readings_26a1418") : ''}</p>}
+          {!sample ? <p className="map-notice">{loading && !hasSnapshot ? t("waiting_for_telemetry_431bd07") : t("no_telemetry_received_start_the_adapter_for__cbdd06d")}</p> : <>
+            <p className="telemetry-time">{t("latest_observation_fb391cf")}<br /><time dateTime={sample.observed_at}>{timestamp(sample.observed_at)}</time></p>
+            {sample.source === 'csv' && <p className="map-notice">{t("simulated_recorded_telemetry_d6fb1af")}</p>}
+            <p className="muted">{t("last_stored_observation_reported_status_desc_77f4624")}</p>
             <dl className="telemetry-readings">
-              <div><dt>Last reported status</dt><dd>{statusLabels[sample.status]}</dd></div>
-              <div><dt>Battery</dt><dd>{measurement(sample.battery_percent, '%')}</dd></div>
-              <div><dt>Altitude · MSL</dt><dd>{measurement(sample.altitude_m, 'm')}</dd></div>
-              <div><dt>Speed</dt><dd>{measurement(sample.speed_mps, 'm/s')}</dd></div>
-              <div><dt>Flight time</dt><dd>{measurement(sample.flight_time_seconds / 3600, 'h')}</dd></div>
-              <div><dt>Battery cycles</dt><dd>{sample.battery_cycles}</dd></div>
+              <div><dt>{t("last_reported_status_f9c365a")}</dt><dd>{statusLabels[sample.status]}</dd></div>
+              <div><dt>{t("battery_4a9be04")}</dt><dd>{measurement(sample.battery_percent, '%')}</dd></div>
+              <div><dt>{t("altitude_msl_4fce83c")}</dt><dd>{measurement(sample.altitude_m, 'm')}</dd></div>
+              <div><dt>{t("speed_2d2cb02")}</dt><dd>{measurement(sample.speed_mps, 'm/s')}</dd></div>
+              <div><dt>{t("flight_time_1fb6eb9")}</dt><dd>{measurement(sample.flight_time_seconds / 3600, 'h')}</dd></div>
+              <div><dt>{t("battery_cycles_e3fce40")}</dt><dd>{sample.battery_cycles}</dd></div>
             </dl>
-            <p className="coordinate-reading">{point ? <>Last GPS: {point.latitude.toFixed(6)}, {point.longitude.toFixed(6)}<br />{timestamp(point.observed_at)}</> : 'GPS not reported in this window.'}</p>
-            {sample.latitude == null && point && <p className="map-notice">The latest observation has no GPS fix. The map retains the last known GPS position above.</p>}
-            <p className="muted">Faults: {sample.fault_flags.length ? sample.fault_flags.join(', ') : 'None reported'}</p>
+            <p className="coordinate-reading">{point ? <>{t("last_gps_0f4fb5a")}{point.latitude.toFixed(6)}{t("text_d3bc9a3")}{point.longitude.toFixed(6)}<br />{timestamp(point.observed_at)}</> : t("gps_not_reported_in_this_window_904e1ab")}</p>
+            {sample.latitude == null && point && <p className="map-notice">{t("the_latest_observation_has_no_gps_fix_the_ma_189d0f8")}</p>}
+            <p className="muted">{t("faults_e9dbb4b")}{sample.fault_flags.length ? sample.fault_flags.join(', ') : t("none_reported_ed025e7")}</p>
           </>}
         </>}
-        {Object.values(feeds).some(value => value.error) && <p className="error" role="status">Some aircraft could not load. Select an aircraft for details, then retry Refresh telemetry.</p>}
+        {Object.values(feeds).some(value => value.error) && <p className="error" role="status">{t("some_aircraft_could_not_load_select_an_aircr_6f6bdb6")}</p>}
       </aside>
     </div>
   </section>;
