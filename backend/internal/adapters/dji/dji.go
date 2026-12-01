@@ -150,7 +150,7 @@ func (a *Adapter) Connect(ctx context.Context) error {
 	creds, err := a.cfg.Credentials.Get(ctx, a.cfg.CredentialRef)
 	if err != nil {
 		a.fail(vendor.HealthDown, err)
-		if errors.Is(err, credentials.ErrNotFound) {
+		if errors.Is(err, credentials.ErrNotFound) || errors.Is(err, credentials.ErrUndecryptable) {
 			return fmt.Errorf("dji: %w: %w", err, vendor.ErrPermanent)
 		}
 		return fmt.Errorf("dji: loading credentials: %w", err)

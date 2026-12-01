@@ -128,6 +128,50 @@ func TestMissingCredentialsArePermanent(t *testing.T) {
 	}
 }
 
+func TestUndecryptableCredentialsArePermanent(t *testing.T) {
+	encoded, _ := credentials.NewKey()
+	k, _ := credentials.ParseKey(encoded)
+	sealed, err := k.Seal("dji", "api_key", "token-value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherEncoded, _ := credentials.NewKey()
+	other, _ := credentials.ParseKey(otherEncoded)
+	for name, p := range map[string]credentials.Provider{
+		"wrong key": credentials.DecryptingProvider{Key: &other, Inner: credentials.StaticProvider{"dji": {"api_key": sealed}}},
+		"no key":    credentials.DecryptingProvider{Inner: credentials.StaticProvider{"dji": {"api_key": sealed}}},
+	} {
+		a := newAdapter(t, "http://127.0.0.1:1", func(c *Config) { c.Credentials = p })
+		err := a.Connect(context.Background())
+		if !errors.Is(err, vendor.ErrPermanent) {
+			t.Errorf("%s: err = %v, want permanent", name, err)
+		}
+		if strings.Contains(a.Health().LastError, "token-value") {
+			t.Errorf("%s: secret leaked into health", name)
+		}
+	}
+}
+
+func TestEncryptedCredentialsAuthenticate(t *testing.T) {
+	var got atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Get("X-User-Token"))
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	encoded, _ := credentials.NewKey()
+	k, _ := credentials.ParseKey(encoded)
+	sealed, _ := k.Seal("dji", "api_key", "plain-token")
+	a := newAdapter(t, srv.URL, func(c *Config) {
+		c.Credentials = credentials.DecryptingProvider{Key: &k, Inner: credentials.StaticProvider{"dji": {"api_key": sealed}}}
+	})
+	_ = a.Connect(context.Background())
+	header, _ := got.Load().(string)
+	if !strings.Contains(header, "plain-token") || strings.Contains(header, "enc:v1:") {
+		t.Fatalf("vendor received %q, want the decrypted token", header)
+	}
+}
+
 func TestVendorDownAtConnectIsRetryable(t *testing.T) {
 	s := startMock(t, mockfeed.New(mockfeed.Config{Faults: mockfeed.Faults{Down: true}}))
 	a := newAdapter(t, s.URL, nil)

@@ -32,6 +32,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: Frontend coverage (minimum 70% of statements)
+        run: |
+          npm install --no-save "@vitest/coverage-v8@$(node -p "require('vitest/package.json').version")"
+          npx vitest run --coverage --coverage.reporter=text --coverage.reporter=text-summary \
+            --coverage.include='src/**/*.{ts,tsx}' --coverage.exclude='src/**/*.test.{ts,tsx}' --coverage.exclude='src/test/**' \
+            --coverage.thresholds.statements=70
       - run: npm run build
   database:
     runs-on: ubuntu-latest
@@ -53,7 +59,12 @@ jobs:
         working-directory: backend
         env:
           TEST_DATABASE_URL: postgres://aerosync:aerosync_local@127.0.0.1:5432/aerosync?sslmode=disable
-        run: go test -race ./internal/httpapi ./internal/connectors -run Integration -count=1
+        run: go test -p 1 -race ./internal/httpapi ./internal/connectors -run Integration -count=1
+      - name: Backend coverage with database tests (minimum 70% of statements)
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgres://aerosync:aerosync_local@127.0.0.1:5432/aerosync?sslmode=disable
+        run: ./scripts/coverage.sh
       - name: Database logs on failure
         if: failure()
         run: docker compose logs database

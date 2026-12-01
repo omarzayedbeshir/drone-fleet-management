@@ -196,6 +196,30 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
   user: User; options: Options; mission?: Mission; onClose: () => void; onSave: () => void;
 }) {
   const [flagged, setFlagged] = useState(mission?.near_populated_area ?? false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [alternatives, setAlternatives] = useState<Option[] | null>(null);
+  const [suggestionNote, setSuggestionNote] = useState('');
+  async function suggest() {
+    if (!formRef.current || busy) return;
+    setError(''); setAlternatives(null); setSuggestionNote('');
+    const fields = new FormData(formRef.current);
+    const starts = timeFromInput(String(fields.get('starts_at')), mission?.starts_at);
+    const ends = timeFromInput(String(fields.get('ends_at')), mission?.ends_at);
+    const drone = String(fields.get('drone_id') || mission?.drone_id || '');
+    const pilot = user.role === 'pilot' ? user.id : String(fields.get('pilot_id') || '');
+    if (!starts || !ends || !drone || !pilot || Date.parse(starts) >= Date.parse(ends)) {
+      setError('Select an aircraft, pilot, and valid time window before finding alternatives.'); return;
+    }
+    const query = new URLSearchParams({ drone_id: drone, pilot_id: pilot, starts_at: starts, ends_at: ends });
+    if (mission) query.set('mission_id', mission.id);
+    setBusy(true);
+    try {
+      const result = await apiRequest<{ drones: Option[]; pilot_available: boolean }>(`/missions/alternatives?${query}`);
+      setAlternatives(result.drones);
+      setSuggestionNote(result.pilot_available ? 'Suggestions have fresh available status and no open maintenance alerts or overlapping bookings. Manufacturer and model may differ; verify that the aircraft can perform the mission. Availability is checked again when saving.' : 'This pilot is unavailable for the selected time. Choose another pilot or time before changing aircraft.');
+    } catch (e) { setError(message(e)); } finally { setBusy(false); }
+  }
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isPilot = user.role === 'pilot';
@@ -243,8 +267,8 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
   }
 
   return (
-    <form className="panel mission-editor" aria-labelledby="mission-form-title" onSubmit={submit} aria-busy={busy}>
-      <h4 id="mission-form-title" ref={headingRef} tabIndex={-1}>{mission ? t("edit_mission_7c6e7d7") : t("schedule_a_mission_aa94041")}</h4>
+    <form ref={formRef} onChange={() => { setAlternatives(null); setSuggestionNote(''); }} className="panel mission-editor" aria-labelledby="mission-form-title" onSubmit={submit} aria-busy={busy}>
+      <h4 id="mission-form-title" ref={headingRef} tabIndex={-1}>{mission ? 'Edit mission' : 'Schedule a mission'}</h4>
       {!canSchedule && <p role="status">{t("scheduling_requires_a_registered_aircraft_th_c40115d")}</p>}
       <fieldset disabled={busy} className="mission-fields">
         <label>{t("aircraft_8be95cf")}<select name="drone_id" required defaultValue={mission?.drone_id ?? ''}>
@@ -277,6 +301,14 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
             <input name="safety_acknowledged" type="checkbox" required defaultChecked={mission?.safety_acknowledged} />{t("i_acknowledge_the_safety_requirements_for_op_80749e3")}</label>
         </>}
       </fieldset>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void suggest()}>Find alternate aircraft</button>
+      {suggestionNote && <p role="status">{suggestionNote}</p>}
+      {alternatives && <ul>{alternatives.map(option => <li key={option.id}><button type="button" className="text-button" disabled={busy} onClick={() => {
+        const select = formRef.current?.elements.namedItem('drone_id') as HTMLSelectElement | null;
+        if (select) select.value = option.id;
+        setAlternatives(null); setSuggestionNote(`Selected ${option.name}. Save the mission to confirm the booking.`);
+      }}>{option.name}</button></li>)}</ul>}
+      {alternatives?.length === 0 && <p>No matching alternate aircraft are available.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row-actions">
         <button type="submit" disabled={busy || !canSchedule}>{busy ? t("saving_56a2285") : mission ? t("save_changes_179359b") : t("schedule_mission_491a530")}</button>

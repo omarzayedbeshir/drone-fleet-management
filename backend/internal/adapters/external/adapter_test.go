@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/credentials"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/vendor"
 )
 
 // The test binary stands in for an independently compiled vendor module.
@@ -93,5 +95,47 @@ func TestModuleExitFailure(t *testing.T) {
 	a := module(t, "fail")
 	if err := a.Run(context.Background(), func(context.Context, telemetry.Sample) error { return nil }); err == nil || strings.Contains(err.Error(), "PRIVATE") {
 		t.Fatalf("unexpected error %v", err)
+	}
+}
+
+func TestCredentialEnvDecryptsOnlyTheReferencedSet(t *testing.T) {
+	encoded, _ := credentials.NewKey()
+	k, _ := credentials.ParseKey(encoded)
+	sealed, _ := k.Seal("acme", "token", "module-secret")
+	p := credentials.DecryptingProvider{Key: &k, Inner: credentials.StaticProvider{
+		"acme":  {"token": sealed, "region": "eu"},
+		"other": {"token": "not-for-this-module"},
+	}}
+	env, err := credentialEnv(context.Background(), p, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"AEROSYNC_ACME_REGION=eu", "AEROSYNC_ACME_TOKEN=module-secret"}
+	if !reflect.DeepEqual(env, want) {
+		t.Fatalf("env = %v, want %v", env, want)
+	}
+	if env, err := credentialEnv(context.Background(), p, "missing"); err != nil || len(env) != 0 {
+		t.Fatalf("missing set = %v, %v", env, err)
+	}
+	other, _ := credentials.NewKey()
+	wrong, _ := credentials.ParseKey(other)
+	if _, err := credentialEnv(context.Background(), credentials.DecryptingProvider{Key: &wrong, Inner: p.Inner}, "acme"); !errors.Is(err, credentials.ErrUndecryptable) {
+		t.Fatalf("wrong key: %v", err)
+	}
+}
+
+func TestModuleStopsWhenCredentialsCannotBeDecrypted(t *testing.T) {
+	a := module(t, "ok")
+	encoded, _ := credentials.NewKey()
+	k, _ := credentials.ParseKey(encoded)
+	sealed, _ := k.Seal("acme", "token", "module-secret")
+	a.cfg.CredentialRef = "acme"
+	a.cfg.Credentials = credentials.DecryptingProvider{Inner: credentials.StaticProvider{"acme": {"token": sealed}}}
+	err := a.Run(context.Background(), func(context.Context, telemetry.Sample) error { return nil })
+	if !errors.Is(err, vendor.ErrPermanent) {
+		t.Fatalf("Run = %v, want permanent", err)
+	}
+	if h := a.Health(); h.Connected || h.LastError != "Adapter credentials unavailable" || strings.Contains(h.LastError, "module-secret") {
+		t.Fatalf("health = %+v", h)
 	}
 }

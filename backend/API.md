@@ -39,3 +39,16 @@ The validator checks OpenAPI structure, resolves local references, validates eve
 When adding/changing an endpoint, update the draft and relevant examples alongside its implementation. Keep telemetry shape/units in the shared JSON Schema and reference it from the OpenAPI description. Planned endpoints should remain in requirement/backlog notes until implemented rather than appearing as callable operations.
 
 Reference: [OpenAPI 3.1.1 specification](https://spec.openapis.org/oas/v3.1.1.html).
+
+
+## Sprint 3 maintenance endpoints
+
+All endpoints require an authenticated organisation user. Maintenance operations are available to fleet managers and maintenance technicians.
+
+- `GET /api/v1/maintenance/alerts` — list the latest 200 organisation alerts.
+- `POST /api/v1/maintenance/alerts` — create an alert with `drone_id`, `title`, optional `description`, and `severity` (`warning`, `critical`, or `emergency`). This is the producer handoff for the telemetry/notification implementation.
+- `POST /api/v1/maintenance/alerts/{id}/acknowledge` — acknowledge an alert. Reading a notification is intentionally separate; acknowledgement does not resolve the alert.
+- `GET /api/v1/drones/{id}/battery-retirements` — list retirement records for a drone.
+- `POST /api/v1/drones/{id}/battery-retirements` — retire a battery with `battery_serial` and `reason`. The API snapshots the drone's current cycle count and configured rated cycles.
+
+Unacknowledged `critical` and `emergency` alerts are escalated by the API process after 15 minutes (level 1) and 30 minutes (level 2). PostgreSQL notifications are emitted on `maintenance_alert_created` and `maintenance_alert_escalated`; escalation payloads are `<alert-uuid>:<level>`.

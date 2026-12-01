@@ -57,6 +57,13 @@ func newIntegrationPool(t *testing.T, through ...string) *pgxpool.Pool {
 	if len(migrations) < 2 {
 		t.Fatal("application migrations not found")
 	}
+	// Match the production runner: publish schema and Timescale policies together,
+	// so retention workers cannot race partially applied migrations.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
 	for _, path := range migrations {
 		if len(through) > 0 && filepath.Base(path) > through[0] {
 			break
@@ -68,9 +75,12 @@ func newIntegrationPool(t *testing.T, through ...string) *pgxpool.Pool {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := pool.Exec(ctx, string(sql)); err != nil {
+		if _, err := tx.Exec(ctx, string(sql)); err != nil {
 			t.Fatalf("migration %s: %v", filepath.Base(path), err)
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
 	}
 	return pool
 }
