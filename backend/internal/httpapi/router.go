@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -49,6 +50,12 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/auth/logout", a.sameOrigin(a.logout))
 	mux.HandleFunc("GET /api/v1/auth/me", a.authenticated(a.me))
 	mux.HandleFunc("POST /api/v1/auth/password", a.sameOrigin(a.authenticated(a.changePassword)))
+	if config.Reports != nil {
+		registerReports(mux, a, config.Reports)
+	}
+	if config.Administration != nil {
+		registerAdministration(mux, a, config.Administration)
+	}
 	if config.Registry != nil {
 		registerDrones(mux, a, config.Registry)
 	}
@@ -72,6 +79,9 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 		if cycleStore, ok := config.Telemetry.(telemetry.CycleBaselineStore); ok {
 			registerCycleBaselines(mux, a, cycleStore)
 		}
+	}
+	if config.Maintenance != nil {
+		registerMaintenance(mux, a, config.Maintenance)
 	}
 	if config.Connectors != nil {
 		registerConnectors(mux, a, config.Connectors)

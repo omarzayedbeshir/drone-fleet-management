@@ -1,0 +1,38 @@
+ALI SPRINT 3 — FINAL INTEGRATION PATCH
+
+Scope
+- Correct telemetry fault-code severity mapping in a forward-only database migration.
+- Remove stale OpenAPI documentation for GET /api/v1/missions/alternatives. There is no matching handler in the current source tree, and the OpenAPI validator requires documented routes to match implemented routes.
+- No teammate-owned telemetry ingestion or mission implementation code is changed.
+
+FAULT-CODE SEVERITY POLICY
+- GPS: warning; does not ground the drone by itself.
+- BATTERY: warning; does not ground the drone by itself.
+- MOTOR: critical; grounds the drone and invokes the existing grounded-mission cancellation workflow.
+- Any other/unrecognized fault code: critical by default (fail-safe).
+- Flight-hour and battery-cycle thresholds remain warnings and use the existing configured thresholds.
+- A warning does not automatically release a drone that is already grounded. Releasing grounding remains an explicit maintenance workflow.
+
+MIGRATION ORDER
+- Keep migrations 000001–000018 unchanged.
+- 000020_fault_code_severity_mapping.sql is a new forward-only migration.
+- The integration plan identifies 000019 as Hamza's account-invitations migration/rename. That file was not present in the ZIP supplied for this patch, so this ZIP does not fabricate or replace it.
+- Coordinate with Hamza to ensure his 000019 migration is committed before applying this combined migration sequence to a shared database. The expected sequence is 000001–000018, 000019_account_invitations.sql, then 000020_fault_code_severity_mapping.sql.
+- Never edit an already-applied migration or reset a shared migration ledger to work around a numbering conflict.
+- If 000019 has already run under its old filename on a shared database, follow the team's migration-ledger reconciliation plan before renaming it.
+
+OPENAPI CHANGE
+- Removed the stale alternatives route declarations because the current backend has no corresponding GET handler.
+- The existing implemented mission routes remain documented. Do not add this route back until a real handler is merged.
+
+UPLOAD
+Upload these files to the same paths on Ali-Sprint3-Maintenance-Alerts:
+1. backend/migrations/000020_fault_code_severity_mapping.sql
+2. backend/openapi.yaml
+3. INTEGRATION_NOTES_ALI.txt (repository root)
+
+VERIFICATION STATUS
+- YAML parsing succeeded locally.
+- The OpenAPI documented-route set matches the registered HTTP handler route set locally.
+- Full OpenAPI validation, Go tests, and PostgreSQL integration tests could not be executed in this environment: the OpenAPI validator dependency could not be downloaded, the available Go version is 1.23.2 while this repository requires Go 1.26.0, and Docker/PostgreSQL are unavailable here.
+- Therefore this patch is reasoned against the supplied source and existing integration tests, but passing GitHub Actions has not been confirmed. Run CI after committing and do not merge while required checks are red.
