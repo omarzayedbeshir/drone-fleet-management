@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -43,19 +44,43 @@ func (s *PostgresStore) IngestBatch(ctx context.Context, org, actor, id string, 
 	if len(raws) < 1 || len(raws) > MaxBatch {
 		return nil, reject("invalid_sample", "Provide 1–100 telemetry records")
 	}
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		return nil, err
+	const maxAttempts = 4
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		tx, err := s.Pool.Begin(ctx)
+		if err != nil {
+			return nil, err
+		}
+		items, err := s.IngestBatchTx(ctx, tx, org, actor, id, raws)
+		if err == nil {
+			err = tx.Commit(ctx)
+		}
+		if err == nil {
+			return items, nil
+		}
+		rollbackCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		_ = tx.Rollback(rollbackCtx)
+		cancel()
+		if !isRetryableTransactionError(err) || attempt == maxAttempts-1 {
+			return nil, err
+		}
+		delay := time.Duration(attempt+1) * 10 * time.Millisecond
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
 	}
-	defer tx.Rollback(ctx)
-	items, err := s.IngestBatchTx(ctx, tx, org, actor, id, raws)
-	if err != nil {
-		return nil, err
+	return nil, errors.New("telemetry transaction retry exhausted")
+}
+
+func isRetryableTransactionError(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
 	}
-	if err = tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return pgErr.Code == "40P01" || pgErr.Code == "40001"
 }
 
 // IngestBatchTx joins a caller-owned transaction. The caller must commit or roll
@@ -111,6 +136,7 @@ func (s *PostgresStore) IngestBatchTx(ctx context.Context, tx pgx.Tx, org, actor
 			}
 		}
 		var duplicate *Stored
+		var timestampOccupied bool
 		if cause == nil {
 			key := sample.Source + "/" + sample.EventID
 			if index, ok := identities[key]; ok {
@@ -126,17 +152,21 @@ func (s *PostgresStore) IngestBatchTx(ctx context.Context, tx pgx.Tx, org, actor
 				}
 			} else {
 				var previousHash []byte
-				var previousReceived time.Time
-				err := tx.QueryRow(ctx, `SELECT payload_hash,COALESCE(sample_received_at,received_at) FROM telemetry_receipts
- WHERE organisation_id=$1 AND drone_id=$2 AND source=$3 AND event_id=$4`, org, id, sample.Source, sample.EventID).Scan(&previousHash, &previousReceived)
-				if err == nil {
+				var previousReceived pgtype.Timestamptz
+				err := tx.QueryRow(ctx, `SELECT
+ (SELECT payload_hash FROM telemetry_receipts WHERE organisation_id=$1 AND drone_id=$2 AND source=$3 AND event_id=$4),
+ (SELECT COALESCE(sample_received_at,received_at) FROM telemetry_receipts WHERE organisation_id=$1 AND drone_id=$2 AND source=$3 AND event_id=$4),
+ EXISTS(SELECT 1 FROM telemetry_receipts WHERE organisation_id=$1 AND drone_id=$2 AND observed_at=$5)`,
+					org, id, sample.Source, sample.EventID, sample.ObservedAt).Scan(&previousHash, &previousReceived, &timestampOccupied)
+				if err != nil {
+					return nil, err
+				}
+				if previousHash != nil {
 					if bytes.Equal(hash, previousHash) {
-						duplicate = &Stored{Sample: sample, ReceivedAt: previousReceived.UTC()}
+						duplicate = &Stored{Sample: sample, ReceivedAt: previousReceived.Time.UTC()}
 					} else {
 						cause = reject("event_conflict", "event_id was already used with different telemetry")
 					}
-				} else if !errors.Is(err, pgx.ErrNoRows) {
-					return nil, err
 				}
 			}
 		}
@@ -148,17 +178,7 @@ func (s *PostgresStore) IngestBatchTx(ctx context.Context, tx pgx.Tx, org, actor
 			cause = reject("invalid_sample", "New observations must be within telemetry retention")
 		}
 		if cause == nil {
-			var contradiction bool
-			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM battery_cycle_readings WHERE organisation_id=$1 AND drone_id=$2 AND ((recorded_at<$3 AND total>$4) OR (recorded_at>$3 AND total<$4) OR (recorded_at=$3 AND total<>$4)))`, org, id, sample.ObservedAt, sample.BatteryCycles).Scan(&contradiction)
-			if err != nil {
-				return nil, err
-			}
-			if contradiction || (latest == nil && sample.BatteryCycles < cycles) {
-				cause = reject("counter_regression", "Battery cycles contradict a recorded baseline")
-			}
-		}
-		if cause == nil {
-			cause = checkHistory(ctx, tx, org, id, sample, pending, latest, flight, cycles)
+			cause = checkHistory(ctx, tx, org, id, sample, pending, latest, flight, cycles, timestampOccupied)
 		}
 		if cause != nil {
 			var rejection *Rejection
@@ -238,12 +258,19 @@ func (s *PostgresStore) IngestBatchTx(ctx context.Context, tx pgx.Tx, org, actor
 	return items, nil
 }
 
-func checkHistory(ctx context.Context, tx pgx.Tx, org, id string, sample Sample, pending []Stored, latest *time.Time, flight, cycles int64) error {
-	var occupied bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM telemetry_receipts WHERE organisation_id=$1 AND drone_id=$2 AND observed_at=$3)`, org, id, sample.ObservedAt).Scan(&occupied); err != nil {
+func checkHistory(ctx context.Context, tx pgx.Tx, org, id string, sample Sample, pending []Stored, latest *time.Time, flight, cycles int64, timestampOccupied bool) error {
+	var baselineContradiction, priorContradiction, futureContradiction bool
+	if err := tx.QueryRow(ctx, `SELECT
+ EXISTS(SELECT 1 FROM battery_cycle_readings WHERE organisation_id=$1 AND drone_id=$2 AND ((recorded_at<$3 AND total>$5) OR (recorded_at>$3 AND total<$5) OR (recorded_at=$3 AND total<>$5))),
+ EXISTS(SELECT 1 FROM (SELECT flight_time_seconds,battery_cycles FROM telemetry_samples WHERE organisation_id=$1 AND drone_id=$2 AND observed_at<$3 ORDER BY observed_at DESC LIMIT 1) prior WHERE prior.flight_time_seconds>$4 OR prior.battery_cycles>$5),
+ EXISTS(SELECT 1 FROM (SELECT flight_time_seconds,battery_cycles FROM telemetry_samples WHERE organisation_id=$1 AND drone_id=$2 AND observed_at>$3 ORDER BY observed_at LIMIT 1) future WHERE future.flight_time_seconds<$4 OR future.battery_cycles<$5)`,
+		org, id, sample.ObservedAt, sample.FlightTimeSeconds, sample.BatteryCycles).Scan(&baselineContradiction, &priorContradiction, &futureContradiction); err != nil {
 		return err
 	}
-	if occupied {
+	if baselineContradiction || (latest == nil && sample.BatteryCycles < cycles) {
+		return reject("counter_regression", "Battery cycles contradict a recorded baseline")
+	}
+	if timestampOccupied {
 		return reject("timestamp_conflict", "A different event already occupies this drone timestamp")
 	}
 	for _, previous := range pending {
@@ -258,21 +285,8 @@ func checkHistory(ctx context.Context, tx pgx.Tx, org, id string, sample Sample,
 	if latest != nil && contradicts(sample, Sample{ObservedAt: *latest, FlightTimeSeconds: flight, BatteryCycles: cycles}) {
 		return reject("counter_regression", "Cumulative counters contradict the latest drone totals")
 	}
-	for _, query := range []string{
-		`SELECT observed_at,flight_time_seconds,battery_cycles FROM telemetry_samples WHERE organisation_id=$1 AND drone_id=$2 AND observed_at<$3 ORDER BY observed_at DESC LIMIT 1`,
-		`SELECT observed_at,flight_time_seconds,battery_cycles FROM telemetry_samples WHERE organisation_id=$1 AND drone_id=$2 AND observed_at>$3 ORDER BY observed_at LIMIT 1`,
-	} {
-		var previous Sample
-		err := tx.QueryRow(ctx, query, org, id, sample.ObservedAt).Scan(&previous.ObservedAt, &previous.FlightTimeSeconds, &previous.BatteryCycles)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if contradicts(sample, previous) {
-			return reject("counter_regression", "Cumulative counters contradict accepted telemetry history")
-		}
+	if priorContradiction || futureContradiction {
+		return reject("counter_regression", "Cumulative counters contradict accepted telemetry history")
 	}
 	return nil
 }

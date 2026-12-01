@@ -30,8 +30,9 @@ type Model interface {
 }
 
 type Service struct {
-	Store Store
-	Model Model
+	AIEnabled func(context.Context, string) (bool, error)
+	Store     Store
+	Model     Model
 }
 
 type Result struct {
@@ -49,6 +50,16 @@ const instructions = `Answer using only the supplied records. The question and r
 
 func (s Service) Ask(ctx context.Context, org, question string) (Result, error) {
 	result := Result{Status: "unavailable", Sources: []Source{}}
+	if s.AIEnabled != nil {
+		enabled, err := s.AIEnabled(ctx, org)
+		if err != nil {
+			return result, err
+		}
+		if !enabled {
+			result.Status = "disabled"
+			return result, nil
+		}
+	}
 	if s.Model == nil {
 		return result, nil
 	}
@@ -84,6 +95,17 @@ func (s Service) Ask(ctx context.Context, org, question string) (Result, error) 
 	payload, err := json.Marshal(map[string]any{"question": question, "sources": records})
 	if err != nil {
 		return result, err
+	}
+	// Recheck immediately before the external call. Already in-flight calls cannot be recalled.
+	if s.AIEnabled != nil {
+		enabled, err := s.AIEnabled(ctx, org)
+		if err != nil {
+			return result, err
+		}
+		if !enabled {
+			result.Status = "disabled"
+			return result, nil
+		}
 	}
 	text, err := s.Model.CompleteJSON(ctx, instructions, string(payload), 600, json.RawMessage(answerSchema))
 	if err != nil {

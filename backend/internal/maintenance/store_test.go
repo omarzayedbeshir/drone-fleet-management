@@ -18,3 +18,19 @@ func TestInputValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceCostValidation(t *testing.T) {
+	currency := "EGP"
+	invalid := "egp"
+	cost := int64(1500)
+	negative := int64(-1)
+	for _, input := range []Service{{Summary: "Motor replaced", CostMinor: &cost}, {Summary: "Motor replaced", CostCurrency: &currency}, {Summary: "Motor replaced", CostMinor: &negative, CostCurrency: &currency}, {Summary: "Motor replaced", CostMinor: &cost, CostCurrency: &invalid}} {
+		if input.Validate() == nil {
+			t.Fatal("invalid cost accepted")
+		}
+	}
+	valid := Service{Summary: "Motor replaced", CostMinor: &cost, CostCurrency: &currency}
+	if err := valid.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

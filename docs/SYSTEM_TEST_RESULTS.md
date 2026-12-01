@@ -1,5 +1,7 @@
 # Hamza — system test evidence
 
+> This records the original Hamza implementation snapshot. For the latest combined team changes and verification status, see [FINAL_INTEGRATION.md](FINAL_INTEGRATION.md).
+
 ## Executed in the artifact-generation environment
 
 | Check | Result | Evidence |

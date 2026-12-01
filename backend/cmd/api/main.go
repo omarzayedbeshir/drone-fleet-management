@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/administration"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/aipolicy"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/anthropic"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/audit"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
@@ -73,8 +74,9 @@ func run() error {
 	}
 	connectorStore := &connectors.PostgresStore{Pool: pool, Profiles: profiles}
 	summarySchedule := &flightsummary.PostgresSchedule{Pool: pool}
-	flightSummary := &flightsummary.Service{Reader: flightsummary.PostgresReader{Pool: pool}}
-	fleetQA := &fleetqa.Service{Store: fleetqa.PostgresStore{Pool: pool}}
+	policy := &aipolicy.Store{Pool: pool}
+	flightSummary := &flightsummary.Service{Reader: flightsummary.PostgresReader{Pool: pool}, AIEnabled: policy.Enabled}
+	fleetQA := &fleetqa.Service{Store: fleetqa.PostgresStore{Pool: pool}, AIEnabled: policy.Enabled}
 	if key, model := os.Getenv("ANTHROPIC_API_KEY"), os.Getenv("FLIGHT_SUMMARY_ANTHROPIC_MODEL"); key != "" && model != "" {
 		flightSummary.Writer = flightsummary.AnthropicWriter{APIKey: key, Model: model}
 		fleetQA.Model = anthropic.Client{APIKey: key, Model: model}
@@ -84,6 +86,7 @@ func run() error {
 		invitationMailer = &administration.Mailer{Address: address, Username: os.Getenv("INVITATION_SMTP_USERNAME"), Password: os.Getenv("INVITATION_SMTP_PASSWORD"), From: os.Getenv("INVITATION_SMTP_FROM"), PublicOrigin: os.Getenv("APP_ORIGIN")}
 	}
 	handler, err := httpapi.NewAuthenticatedHandler(httpapi.AuthConfig{
+		AISettings:     policy,
 		Administration: &administration.Store{Pool: pool, Mailer: invitationMailer},
 		Reports:        &reports.Store{Pool: pool, Freshness: freshness},
 		Store:          &auth.PostgresStore{Pool: pool}, Registry: &drones.PostgresStore{Pool: pool, Recorder: audit.PostgresRecorder{}, Freshness: freshness}, Telemetry: &telemetry.PostgresStore{Pool: pool}, Connectors: connectorStore, Origin: os.Getenv("APP_ORIGIN"), SecureCookies: secure,

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/aipolicy"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/fleetqa"
 )
@@ -77,7 +78,8 @@ func TestFleetQAIntegration(t *testing.T) {
 	}
 	store := fleetqa.PostgresStore{Pool: pool}
 	calls := 0
-	service := &fleetqa.Service{Store: store, Model: qaModelFunc(func(_ context.Context, _, input string, _ int, schema json.RawMessage) (string, error) {
+	policy := aipolicy.Store{Pool: pool}
+	service := &fleetqa.Service{Store: store, AIEnabled: policy.Enabled, Model: qaModelFunc(func(_ context.Context, _, input string, _ int, schema json.RawMessage) (string, error) {
 		calls++
 		if !json.Valid(schema) {
 			t.Fatal("expected a valid structured output schema")
@@ -141,6 +143,19 @@ func TestFleetQAIntegration(t *testing.T) {
 	request(auth.FleetManager, `{"question":"When did Foreign aircraft last fly?"}`, 200,
 		`"status":"insufficient_data","answer":"","sources":[]`)
 	attempted := calls
+	if _, err := pool.Exec(ctx, `UPDATE organisations SET ai_enabled=false WHERE id=$1`, org); err != nil {
+		t.Fatal(err)
+	}
+	request(auth.FleetManager, question, 200, `"status":"disabled"`)
+	if calls != attempted {
+		t.Fatal("opted out tenant reached provider")
+	}
+	if enabled, err := policy.Enabled(ctx, other); err != nil || !enabled {
+		t.Fatal("other tenant preference changed", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE organisations SET ai_enabled=true WHERE id=$1`, org); err != nil {
+		t.Fatal(err)
+	}
 	day := time.Now().UTC().Truncate(24 * time.Hour)
 	var attempts sync.WaitGroup
 	results := make(chan bool, fleetqa.DailyLimit)

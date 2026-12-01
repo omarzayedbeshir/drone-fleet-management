@@ -41,7 +41,7 @@ Existing report/service/threshold/notification routes remain available. The adde
 - `POST /api/v1/maintenance/alerts/{id}/resolve` (manual producers only)
 - `GET/POST /api/v1/drones/{id}/battery-retirements`
 
-Lifecycle routes are restricted to tenant managers/technicians. Retirement reads use pages of 100 with `offset`. Alert listing returns the latest 200. The maintenance overview exposes lifecycle state; its UI provides separate acknowledge/resolve actions. Retirement APIs are available for Ali's retirement UI integration.
+Lifecycle routes are restricted to tenant managers/technicians. Retirement reads use pages of 100 with `offset`. Alert listing returns the latest 200. The maintenance overview exposes lifecycle state; its UI provides separate acknowledge/resolve actions. Retirement APIs now have frontend creation and history controls for managers and technicians.
 
 All new routes and response schemas are documented in `backend/openapi.yaml`. Human alert changes carry their actual actor ID in the shared audit table; automatic escalation/cancellation uses `00000000-0000-0000-0000-000000000000`. SQL-generated alert snapshots include `actor_type`.
 
@@ -52,7 +52,7 @@ All new routes and response schemas are documented in `backend/openapi.yaml`. Hu
 | Omar | Confirm how to handle grounding during an already-running mission. Suggestions no longer restrict manufacturer/model; capability checks are manual until mission requirements exist. Existing Save permits non-grounded unknown aircraft, while suggestions require fresh available telemetry. |
 | Ali | Supply a fault-code-to-severity mapping: the branch supplies severity levels but no taxonomy, so telemetry flags still map to critical. Confirm notification recipients and the migration reconciliation above. Retirement records currently snapshot drone counters; per-battery identity/replacement remains separate work. |
 | Seif | Review the shared system-actor convention, the combined migration sequence, OpenAPI sign-off and English UI strings for Arabic/RTL integration. |
-| Hamza | Include alert/service/retirement records in exports, and test synchronous alert/audit/notification writes under the 1,000-drone workload. |
+| Hamza | Alert/service/retirement exports are connected; run synchronous alert/audit/notification writes under the 1,000-drone workload. |
 
 Other retained rules: flight-hour service thresholds are absolute lifetime seconds; service does not reset counters or advance the threshold automatically. Unknown cycle provenance does not produce a cycle warning, while known telemetry/manual/simulated counts can. Issue/service POSTs are not idempotent and should not be automatically replayed after a timeout without checking history.
 

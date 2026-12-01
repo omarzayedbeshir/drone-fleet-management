@@ -10,9 +10,9 @@ import (
 )
 
 type Table struct {
-	Title   string
-	Headers []string
-	Rows    [][]string
+	Title   string     `json:"title"`
+	Headers []string   `json:"headers"`
+	Rows    [][]string `json:"rows"`
 }
 
 // Prevent spreadsheet formula execution even after leading whitespace.

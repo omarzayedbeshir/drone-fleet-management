@@ -59,6 +59,9 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 	if config.Registry != nil {
 		registerDrones(mux, a, config.Registry)
 	}
+	if config.AISettings != nil {
+		registerAISettings(mux, a, config.AISettings)
+	}
 	if config.FleetQA != nil {
 		registerFleetQA(mux, a, config.FleetQA)
 	}

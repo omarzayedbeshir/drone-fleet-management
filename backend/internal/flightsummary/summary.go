@@ -66,8 +66,9 @@ type Writer interface {
 }
 
 type Service struct {
-	Reader Reader
-	Writer Writer
+	AIEnabled func(context.Context, string) (bool, error)
+	Reader    Reader
+	Writer    Writer
 }
 
 type Report struct {
@@ -101,6 +102,16 @@ func (s Service) Generate(ctx context.Context, org string, day time.Time, useAI 
 		facts.Observations, facts.Aircraft, facts.InMission, facts.AircraftInMission)
 	if !useAI {
 		return report, nil
+	}
+	if s.AIEnabled != nil {
+		enabled, err := s.AIEnabled(ctx, org)
+		if err != nil {
+			report.Status = "ai_unavailable"
+			return report, nil
+		}
+		if !enabled {
+			return report, nil
+		}
 	}
 	if s.Writer == nil {
 		report.Status = "ai_not_configured"
