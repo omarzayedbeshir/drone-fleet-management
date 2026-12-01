@@ -56,11 +56,20 @@ func (s *PostgresStore) CreateSession(ctx context.Context, credentials Credentia
 
 func (s *PostgresStore) ResolveSession(ctx context.Context, token string) (User, error) {
 	var user User
-	err := s.Pool.QueryRow(ctx, `UPDATE auth_sessions AS sessions SET last_seen_at = clock_timestamp()
-        FROM users WHERE sessions.token_hash = $1 AND sessions.user_id = users.id
-        AND users.is_active AND sessions.expires_at > clock_timestamp()
+	err := s.Pool.QueryRow(ctx, `WITH active_session AS MATERIALIZED (
+        SELECT sessions.token_hash, users.id, users.organisation_id, users.name, users.email, users.role
+        FROM auth_sessions AS sessions JOIN users ON sessions.user_id = users.id
+        WHERE sessions.token_hash = $1 AND users.is_active
+        AND sessions.expires_at > clock_timestamp()
         AND sessions.last_seen_at > clock_timestamp() - interval '30 minutes'
-        RETURNING users.id::text, users.organisation_id::text, users.name, users.email, users.role`,
+    ), touched AS (
+        UPDATE auth_sessions AS sessions SET last_seen_at = clock_timestamp()
+        WHERE sessions.token_hash = $1
+        AND sessions.last_seen_at <= clock_timestamp() - interval '1 minute'
+        AND EXISTS (SELECT 1 FROM active_session)
+        RETURNING sessions.token_hash
+    )
+        SELECT id::text, organisation_id::text, name, email, role FROM active_session`,
 		TokenHash(token)).Scan(&user.ID, &user.OrganisationID, &user.Name, &user.Email, &user.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrUnauthenticated

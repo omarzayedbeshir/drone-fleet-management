@@ -44,6 +44,9 @@ func newIntegrationPool(t *testing.T, through ...string) *pgxpool.Pool {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Match the application's production pool size so integration load tests
+	// measure application behavior rather than pgx's smaller default pool.
+	config.MaxConns = 10
 	config.ConnConfig.RuntimeParams["search_path"] = schema + ",public"
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
