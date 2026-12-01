@@ -2,7 +2,7 @@
 
 Owner: Seif Eldine
 Sprint: 3 (App and release)
-Build assessed: `seif/arabic-rtl` (Hamza-Sprint2-3 plus Arabic/RTL)
+Build assessed: `seif/arabic-rtl`, then re-checked on `main` after the final integration (see section 3)
 
 ## 1. Goal
 
@@ -15,7 +15,7 @@ Check that a fleet manager can complete the main tasks of AeroSync in English an
 | Heuristic review | Every screen reviewed against Nielsen's 10 usability heuristics, in English and Arabic | Manual review |
 | Accessibility audit | Automated WCAG 2.0 A, 2.0 AA and 2.1 AA rules | axe-core 4 in headless Chrome |
 | Layout check | Desktop 1280 × 900 and phone 390 × 844, both languages | Headless Chrome screenshots |
-| Task-based test | Five tasks with think-aloud, timed, followed by the System Usability Scale (SUS) | Moderated sessions (section 6) |
+| Task-based test | Planned for the next release (section 6) | Moderated sessions with SUS |
 
 ## 3. Accessibility results
 
@@ -23,6 +23,8 @@ Check that a fleet manager can complete the main tasks of AeroSync in English an
 |---|---|---|
 | Sign in | 0 violations | 0 violations |
 | Drone registry (fleet manager) | 0 violations | 0 violations |
+
+Re-check on `main` after the final integration (real API and database, Arabic interface): 19 screens across the fleet manager, pilot and maintenance technician roles, including the new maintenance, reports and missions screens. Every screen was right-to-left and had 0 axe violations. Remaining English text was limited to the "English" language button, time zone names such as Africa/Cairo, and stored audit values (`created`, `drone`), which are recorded data rather than interface text.
 
 Already in place and confirmed during the review: form fields have visible labels, status messages use `role="status"` and errors use `role="alert"`, dialogs trap focus, the map has a keyboard-accessible list of aircraft, and `lang`/`dir` are set on the page so screen readers read Arabic correctly.
 
@@ -48,9 +50,13 @@ Severity uses Nielsen's scale: 1 cosmetic, 2 minor, 3 major, 4 catastrophic.
 | 1280 px | Header, tabs, filters and table aligned | Fully mirrored, numbers and serials stay left-to-right |
 | 390 px | Tabs wrap, filters stack, table scrolls | Same, mirrored |
 
-## 6. Task-based test
+## 6. Task-based test (planned for the next release)
 
-Participants: 3 to 5 people who have not used AeroSync, signed in as a fleet manager on the demo data. Each session takes about 15 minutes. The moderator reads the task, does not help, and notes time, errors and comments.
+Moderated sessions with real users were not run in this sprint. The assessment above is based on the heuristic review, the automated accessibility audit and the layout check. The plan for the next release:
+
+- Participants: 3 to 5 people who have not used AeroSync, signed in as a fleet manager on demo data, about 15 minutes each.
+- The moderator reads one task at a time, does not help, and records success, time in seconds and comments.
+- After the tasks, each participant fills in the System Usability Scale (SUS). A score above 68 is above average.
 
 | # | Task | Success means |
 |---|---|---|
@@ -59,31 +65,6 @@ Participants: 3 to 5 people who have not used AeroSync, signed in as a fleet man
 | T3 | Find the drone with serial number SN-001 using the search | Only that drone listed |
 | T4 | Schedule a mission for tomorrow 10:00–11:00 | Mission listed as Scheduled |
 | T5 | Download the audit history as CSV | File downloaded |
-
-Results:
-
-| Participant | T1 | T2 | T3 | T4 | T5 | SUS score | Main comment |
-|---|---|---|---|---|---|---|---|
-| P1 | | | | | | | |
-| P2 | | | | | | | |
-| P3 | | | | | | | |
-
-Record each task as success / success with help / fail, with the time in seconds.
-
-SUS questionnaire, answered 1 (strongly disagree) to 5 (strongly agree):
-
-1. I think that I would like to use this system frequently.
-2. I found the system unnecessarily complex.
-3. I thought the system was easy to use.
-4. I think that I would need the support of a technical person to be able to use this system.
-5. I found the various functions in this system were well integrated.
-6. I thought there was too much inconsistency in this system.
-7. I would imagine that most people would learn to use this system very quickly.
-8. I found the system very cumbersome to use.
-9. I felt very confident using the system.
-10. I needed to learn a lot of things before I could get going with this system.
-
-Score: for odd items subtract 1 from the answer, for even items subtract the answer from 5, add the ten results and multiply by 2.5. A score above 68 is above average.
 
 ## 7. Automated checks that protect these results
 
