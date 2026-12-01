@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useState } from 'react';
 import { apiRequest, ApiError } from './api';
 
@@ -46,7 +46,7 @@ export function BatteryCycles({ droneId, canRecord, vendor }: { droneId: string;
     {!reading ? <p>{error ? t("cycle_reading_unavailable_0055e34") : t("loading_cycle_reading_a3edf8c")}</p> : <>
       <p><strong>{reading.total}</strong>{t("text_d3dacf8")}{sourceLabels[reading.source]}</p>
       {reading.source === 'unknown' && <p className="map-notice">{t("this_total_has_no_verified_source_bc9bed5")}{vendor === 'ardupilot' ? t("ardupilot_sitl_preserves_a_baseline_and_does_a77adf1") : t("record_a_documented_baseline_when_a_reliable_1d2dd64")}</p>}
-      {reading.recorded_at && <p>{t("recorded_c777e7c")}<time dateTime={reading.recorded_at}>{new Date(reading.recorded_at).toLocaleString()}</time></p>}
+      {reading.recorded_at && <p>{t("recorded_c777e7c")}<time dateTime={reading.recorded_at}>{new Date(reading.recorded_at).toLocaleString(dateLocale())}</time></p>}
       {reading.note && <p>{t("source_reference_af57bfb")}{reading.note}</p>}
       {canRecord && (!editing ? <button className="secondary" onClick={() => { setTotal(String(reading.total)); setEditing(true); setNotice(''); setError(''); }}>{t("record_cycle_baseline_82aec18")}</button> : <>
         <p>{t("use_a_verified_service_log_or_battery_record_ca9493a")}</p>

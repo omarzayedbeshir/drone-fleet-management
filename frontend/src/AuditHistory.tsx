@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest } from './api';
 
@@ -19,7 +19,7 @@ interface AuditPage {
   next_before_id: string | null;
 }
 
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+const dateTime = new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'medium' });
 const emptyFilter = { organisation: '', resource: '' };
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 

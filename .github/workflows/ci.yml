@@ -37,7 +37,7 @@ jobs:
           npm install --no-save "@vitest/coverage-v8@$(node -p "require('vitest/package.json').version")"
           npx vitest run --coverage --coverage.reporter=text --coverage.reporter=text-summary \
             --coverage.include='src/**/*.{ts,tsx}' --coverage.exclude='src/**/*.test.{ts,tsx}' --coverage.exclude='src/test/**' \
-            --coverage.thresholds.statements=70
+            --coverage.thresholds.statements=70 --maxWorkers=1
       - run: npm run build
   database:
     runs-on: ubuntu-latest

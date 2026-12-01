@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useState, type FormEvent } from 'react';
 import { apiRequest } from './api';
 
@@ -74,7 +74,7 @@ export function FleetQA() {
         <h4 id="fleet-qa-answer">{asked}</h4>
         {result.status === 'unavailable' && <p role="status">{t("fleet_q_a_is_unavailable_try_again_later_2841319")}</p>}
         {result.status === 'insufficient_data' && <p role="status">{t("the_available_aircraft_mission_and_telemetry_7404bfa")}</p>}
-        {result.status === 'limit_reached' && <p role="status">{t("your_organisation_has_reached_its_daily_ques_15f53e8")}{result.resets_at && ` Resets ${new Date(result.resets_at).toLocaleString()} (local time).`}
+        {result.status === 'limit_reached' && <p role="status">{t("your_organisation_has_reached_its_daily_ques_15f53e8")}{result.resets_at && t("question_limit_resets", { time: new Date(result.resets_at).toLocaleString(dateLocale()) })}
         </p>}
         {result.status === 'answered' && <>
           <p role="status" className="fleet-qa-answer">{result.answer}</p>

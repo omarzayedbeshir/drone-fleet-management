@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { apiRequest } from './api';
 
@@ -26,7 +26,7 @@ interface Schedule {
 }
 
 const schedulePath = '/flight-summary/schedule';
-const utcTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+const utcTime = new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
 
 export function FlightSummary() {
   const [day, setDay] = useState(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));

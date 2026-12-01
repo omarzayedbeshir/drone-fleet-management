@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -57,7 +57,7 @@ export function TelemetryMap({ aircraft, selectedId, selectedPosition, history, 
         entry = { marker, label };
         markers.current.set(drone.id, entry);
       }
-      entry.label.textContent = `${drone.name} · ${new Date(point.observed_at).toLocaleString()}`;
+      entry.label.textContent = `${drone.name} · ${new Date(point.observed_at).toLocaleString(dateLocale())}`;
       entry.marker.setLatLng([point.latitude, point.longitude]);
       entry.marker.setStyle({ fillColor: selected ? '#993c25' : '#3e6650' });
       entry.marker.setRadius(selected ? 9 : 6);

@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest, type User } from './api';
 import { statusLabels, type DroneStatus } from './drones';
@@ -25,7 +25,7 @@ interface Options { drones: Option[]; pilots: Option[] }
 interface Page { missions: Mission[]; pagination: { has_more: boolean } }
 
 const pageSize = 20;
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const dateFormat = new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 const timeZone = dateFormat.resolvedOptions().timeZone;
 const emptyOptions: Options = { drones: [], pilots: [] };
 

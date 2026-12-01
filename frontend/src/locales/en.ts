@@ -417,5 +417,6 @@ export const en = {
   "cancel_mission_at": "Cancel mission at {location}",
   "field_length": "{field} must contain 1–200 characters.",
   "field_controls": "{field} cannot contain control characters.",
-  "audit_export_failed": "Could not download the audit history."
+  "audit_export_failed": "Could not download the audit history.",
+  "question_limit_resets": " Resets {time} (local time)."
 } as const;

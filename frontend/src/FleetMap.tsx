@@ -1,4 +1,4 @@
-import { t } from './locales';
+import { t, dateLocale } from './locales';
 import { useEffect, useMemo, useState } from 'react';
 import type { Drone } from './drones';
 import { droneApi, statusLabels } from './drones';
@@ -6,7 +6,7 @@ import { positions, readTelemetry, type TelemetrySample } from './telemetry';
 import { TelemetryMap } from './TelemetryMap';
 
 type Feed = { samples: TelemetrySample[]; more: boolean; error?: string };
-const timestamp = (value: string) => new Date(value).toLocaleString();
+const timestamp = (value: string) => new Date(value).toLocaleString(dateLocale());
 const measurement = (value: number | null | undefined, unit: string) => value == null ? t("not_reported_98e8568") : `${value.toFixed(1)} ${unit}`;
 
 export function FleetMap({ drones }: { drones: Drone[] }) {
