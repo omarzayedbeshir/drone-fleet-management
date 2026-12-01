@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/administration"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/aipolicy"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/audit"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/connectors"
@@ -29,6 +30,7 @@ import (
 const cookieName = "aerosync_session"
 
 type AuthConfig struct {
+	AISettings             *aipolicy.Store
 	Reports                *reports.Store
 	Administration         *administration.Store
 	ScheduledFlightSummary *flightsummary.PostgresSchedule

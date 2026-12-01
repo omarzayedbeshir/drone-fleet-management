@@ -10,7 +10,7 @@ Base: the supplied `drone-fleet-management-main (1).zip` (team snapshot, not a l
 | User administration | FR-23, UC-31a/b/c | Code added: tenant list, invitation, role changes, deactivation, existing session-revocation trigger, audit. SMTP optional; manual link fallback. Database integration unverified. |
 | Dashboard permissions | FR-01, NFR-04 | Code added: admin navigation, manager administration and reports, pilot/technician restrictions, existing server-side middleware. React tests not run. |
 | Resource extraction | SOC-02 | English catalogue and `t()` helper; 418 entries, including interpolation and accessible labels. Arabic/RTL is Seif's task. Backend-provided errors, dynamic data, technical identifiers and third-party map attribution remain as received. Runtime React regression and localization review pending. |
-| CSV/PDF exports | FR-16, UC-20, NFR-08 | Fleet and mission reports plus maintenance-condition export; tenant scope, download UI, CSV formula protection, PDF pagination. Standalone formatter checks passed. Actual maintenance service history requires teammate's absent module; reader contract is ready but unconnected. |
+| CSV/PDF exports | FR-16, UC-20, NFR-08 | Fleet and mission reports plus maintenance-condition export; tenant scope, download UI, CSV formula protection, PDF pagination. Standalone formatter checks passed. Latest integration connects maintenance service history, alerts and battery retirements. Final database tests remain pending. |
 | System load | NFR-01/02 | Opt-in real HTTP/TimescaleDB test (10 tenants, 1,000 simulated drones, 20 dashboard readers, 10 rounds at one message/drone/sec); not executed in this environment. |
 | Outage and recovery | NFR-03, UC-25/26 | Integration test added using mock HTTP vendor, real ingestion and storage, stale status and recovery; downstream writer failure injected, not a physical DB stop. Not executed here. |
 
@@ -19,7 +19,7 @@ Base: the supplied `drone-fleet-management-main (1).zip` (team snapshot, not a l
 - `backend/internal/administration/`: transaction-scoped admin store and optional TLS SMTP invitation mailer.
 - `backend/migrations/000016_account_invitations.sql`: one-time token hashes with expiry; no prior migration modified.
 - `backend/internal/httpapi/administration.go`, `reports.go`: authenticated routes with existing origin and role guards.
-- `backend/internal/reports/`: tenant queries, maintenance reader interface, CSV/PDF writers and formatter tests.
+- `backend/internal/reports/`: tenant queries, CSV/PDF writers and formatter tests, plus JSON for Unicode browser printing.
 - `backend/internal/httpapi/administration_integration_test.go`, `hamza_system_integration_test.go`: admin/report isolation, load and outage tests.
 - `frontend/src/Administration.tsx`, `Reports.tsx`, `Administration.test.tsx`: UI and test coverage.
 - `frontend/src/locales/en.ts`, `index.ts`: resource catalogue and interpolation helper.
@@ -31,7 +31,7 @@ Base: the supplied `drone-fleet-management-main (1).zip` (team snapshot, not a l
 2. Open **Organisation administration**, create an organisation with first manager name and email. A private invitation is returned once. If SMTP is configured, the API attempts to email it; otherwise deliver it manually to the intended recipient.
 3. Open the link in a signed-out or private browser, choose a password, then sign in with the new account. Invitations expire after 48 hours, cannot be reused, and are invalidated on deactivation. Expired links require an operator recovery/reissue workflow; this patch does not implement reissue.
 4. Open **User administration** and invite a pilot or technician. Change a role and deactivate an account. A manager cannot change their own access, create a system administrator, or make cross-tenant changes. Pilots with ongoing/future missions cannot be deactivated or reassigned to a different role until their bookings are resolved.
-5. In **Reports**, choose CSV or PDF for fleet, mission, or maintenance condition. The completed maintenance-history option deliberately reports HTTP 501 until the maintenance reader is wired.
+5. In **Reports**, choose CSV or PDF for fleet, mission, or maintenance condition. The completed maintenance-history, alert history and battery-retirement reports are now connected.
 6. Review organisation/user changes in **Audit history**. The shared audit mechanism records snapshots without password/token data. Organisation deletion follows the existing cascade retention exception, so its tenant audit entries are also purged. Take a backup before testing deletion.
 
 ### Optional SMTP
@@ -40,7 +40,7 @@ Set the variables shown in `backend/.env.example`: `INVITATION_SMTP_ADDRESS` (im
 
 ### Maintenance-team handoff
 
-When the actual completed service-history repository is merged, implement `reports.MaintenanceReader.Report(ctx, organisationID, limit) (reports.Table, error)` over that repository, scoped strictly by organisation. Wire it into `reports.Store{Maintenance: ...}` in `backend/cmd/api/main.go`. Include drone/service ID, service timestamp, service work/parts/cost where supported; validate actual fields against the merged schema. Then test both formats and cross-tenant isolation. No fabricated service records or guessed schema were introduced here.
+The merged maintenance tables are now queried by the authenticated organisation in `backend/internal/reports/store.go`. A regression test checks CSV, PDF and JSON output and rejects pilot access. The test requires the disposable TimescaleDB environment.
 
 ### Report constraints
 
@@ -48,4 +48,4 @@ Exports are capped at 5,000 rows and fail explicitly rather than silently trunca
 
 ## Before submitting
 
-Review [SYSTEM_TEST_RESULTS.md](SYSTEM_TEST_RESULTS.md), run all tests in a disposable TimescaleDB environment, record actual measurements, merge the missing maintenance module, verify SMTP if used, and coordinate resource extraction with Seif. This is an implementation handoff, not a claim that the final milestone has passed all acceptance checks.
+Review [SYSTEM_TEST_RESULTS.md](SYSTEM_TEST_RESULTS.md), run all tests in a disposable TimescaleDB environment, record actual measurements, verify the merged maintenance exports, verify SMTP if used, and coordinate resource extraction with Seif. This is an implementation handoff, not a claim that the final milestone has passed all acceptance checks.

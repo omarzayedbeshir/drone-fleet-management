@@ -140,3 +140,7 @@ In **Audit history**, **Download CSV** exports all events matching the active or
 ## Sprint 2/3 administration and reports (Hamza)
 
 Apply new migration `000016_account_invitations.sql`. System administrators can manage organisations and invite their initial managers; fleet managers can manage users and export their own organisation's fleet, missions and maintenance condition. The service-history reader awaits the maintenance module. See [Hamza's contribution and integration guide](docs/HAMZA_CONTRIBUTIONS.md) and [system test evidence and local commands](docs/SYSTEM_TEST_RESULTS.md). The English resource catalogue in `frontend/src/locales/` is the handoff for Arabic/RTL implementation.
+
+## Final sprint integration
+
+See [final integration handoff](docs/FINAL_INTEGRATION.md) for changes, migrations, limitations and release verification.

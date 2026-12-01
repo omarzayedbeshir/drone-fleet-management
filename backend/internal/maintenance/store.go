@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -28,6 +29,8 @@ type Issue struct {
 }
 type Service struct {
 	Summary          string   `json:"summary"`
+	CostMinor        *int64   `json:"cost_minor,omitempty"`
+	CostCurrency     *string  `json:"cost_currency,omitempty"`
 	ResolveIssueIDs  []string `json:"resolve_issue_ids"`
 	ReleaseGrounding bool     `json:"release_grounding"`
 }
@@ -44,6 +47,12 @@ func (i *Issue) Validate() error {
 }
 func (s *Service) Validate() error {
 	s.Summary = strings.TrimSpace(s.Summary)
+	if (s.CostMinor == nil) != (s.CostCurrency == nil) {
+		return errors.New("Cost and currency must be provided together")
+	}
+	if s.CostMinor != nil && (*s.CostMinor < 0 || *s.CostMinor > 1000000000000 || !regexp.MustCompile(`^[A-Z]{3}$`).MatchString(*s.CostCurrency)) {
+		return errors.New("Invalid cost or currency code")
+	}
 	if !validText(s.Summary) || len(s.ResolveIssueIDs) > 100 {
 		return errors.New("Provide a service summary of 5–2000 characters and at most 100 issue IDs")
 	}
@@ -78,8 +87,9 @@ func (s *Store) Overview(ctx context.Context, user auth.User, id string, offset 
  'due_seconds',d.maintenance_due_seconds,'battery_rated_cycles',d.battery_rated_cycles,'battery_alert_fraction',d.battery_alert_fraction,
  'alerts',COALESCE((SELECT jsonb_agg(a ORDER BY a.created_at DESC,a.id) FROM (SELECT * FROM maintenance_alerts WHERE organisation_id=$1 AND drone_id=$2 ORDER BY created_at DESC,id LIMIT 100 OFFSET $3) a),'[]'),
  'issues',COALESCE((SELECT jsonb_agg(i ORDER BY i.created_at DESC,i.id) FROM (SELECT * FROM maintenance_issues WHERE organisation_id=$1 AND drone_id=$2 ORDER BY created_at DESC,id LIMIT 100 OFFSET $3) i),'[]'),
- 'services',COALESCE((SELECT jsonb_agg(v ORDER BY v.created_at DESC,v.id) FROM (SELECT * FROM maintenance_services WHERE organisation_id=$1 AND drone_id=$2 ORDER BY created_at DESC,id LIMIT 100 OFFSET $3) v),'[]'))
- FROM drones d WHERE d.organisation_id=$1 AND d.id=$2`, org, id, offset).Scan(&result)
+ 'retirements',COALESCE((SELECT jsonb_agg(b ORDER BY b.retired_at DESC,b.id) FROM (SELECT id,drone_id,battery_serial,cycles_at_retirement,rated_cycles,reason,retired_at,retired_by FROM battery_retirements WHERE organisation_id=$1 AND drone_id=$2 AND $4 ORDER BY retired_at DESC,id LIMIT 100 OFFSET $3) b),'[]'),
+ 'services',COALESCE((SELECT jsonb_agg(v ORDER BY v.created_at DESC,v.id) FROM (SELECT * FROM maintenance_services WHERE organisation_id=$1 AND drone_id=$2 AND $4 ORDER BY created_at DESC,id LIMIT 100 OFFSET $3) v),'[]'))
+ FROM drones d WHERE d.organisation_id=$1 AND d.id=$2`, org, id, offset, user.Role != auth.Pilot).Scan(&result)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -189,8 +199,8 @@ func (s *Store) Change(ctx context.Context, user auth.User, id string, input any
 			}
 		}
 		resource, action, before = "maintenance_service", audit.Created, nil
-		err = tx.QueryRow(ctx, `INSERT INTO maintenance_services(organisation_id,drone_id,technician_id,summary,flight_time_seconds,battery_cycles,resolved_issue_ids,released_grounding)
-   VALUES($1,$2,$3,$4,$5,$6,$7::text[]::uuid[],$8) RETURNING id::text`, org, id, user.ID, value.Summary, flight, cycles, value.ResolveIssueIDs, value.ReleaseGrounding && status == "grounded").Scan(&resourceID)
+		err = tx.QueryRow(ctx, `INSERT INTO maintenance_services(organisation_id,drone_id,technician_id,summary,flight_time_seconds,battery_cycles,resolved_issue_ids,released_grounding,cost_minor,cost_currency)
+   VALUES($1,$2,$3,$4,$5,$6,$7::text[]::uuid[],$8,$9,$10) RETURNING id::text`, org, id, user.ID, value.Summary, flight, cycles, value.ResolveIssueIDs, value.ReleaseGrounding && status == "grounded", value.CostMinor, value.CostCurrency).Scan(&resourceID)
 	default:
 		return "", errors.New("unsupported maintenance change")
 	}

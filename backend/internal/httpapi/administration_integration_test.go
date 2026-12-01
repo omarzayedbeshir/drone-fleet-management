@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/administration"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/aipolicy"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/reports"
 )
@@ -30,7 +31,7 @@ func TestHamzaAdministrationAndReportsIntegration(t *testing.T) {
 		return &http.Cookie{Name: cookieName, Value: token}, id
 	}
 	admin, _ := session(auth.SystemAdministrator, nil)
-	h, err := NewAuthenticatedHandler(AuthConfig{Store: store, Administration: &administration.Store{Pool: pool}, Reports: &reports.Store{Pool: pool}, Origin: "http://localhost:5173"})
+	h, err := NewAuthenticatedHandler(AuthConfig{Store: store, AISettings: &aipolicy.Store{Pool: pool}, Administration: &administration.Store{Pool: pool}, Reports: &reports.Store{Pool: pool}, Origin: "http://localhost:5173"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +68,15 @@ func TestHamzaAdministrationAndReportsIntegration(t *testing.T) {
 	other, otherID := session(auth.FleetManager, &otherOrg)
 	pilot, _ := session(auth.Pilot, &org)
 	req("GET", "/organisations", "", manager, 403)
+	req("GET", "/ai-settings", "", pilot, 403)
+	req("PUT", "/ai-settings", `{"enabled":false,"organisation_id":"`+otherOrg+`"}`, manager, 400)
+	req("PUT", "/ai-settings", `{"enabled":false}`, manager, 204)
+	if w = req("GET", "/ai-settings", "", manager, 200); !strings.Contains(w.Body.String(), `"enabled":false`) {
+		t.Fatal("AI preference not saved")
+	}
+	if w = req("GET", "/ai-settings", "", other, 200); !strings.Contains(w.Body.String(), `"enabled":true`) {
+		t.Fatal("AI preference crossed tenants")
+	}
 	req("GET", "/users", "", pilot, 403)
 	req("POST", "/users", `{"name":"Bad","email":"bad@example.test","role":"system_administrator"}`, manager, 400)
 	w = req("POST", "/users", `{"name":"New pilot","email":"pilot-hamza@example.test","role":"pilot"}`, manager, 201)
@@ -101,7 +111,32 @@ func TestHamzaAdministrationAndReportsIntegration(t *testing.T) {
 		t.Fatal("PDF incorrect")
 	}
 	req("GET", "/reports/missions/csv", "", manager, 200)
-	req("GET", "/reports/maintenance/csv", "", manager, 501)
+	for i, o := range []string{org, otherOrg} {
+		marker := []string{"LOCAL-SERVICE", "FOREIGN-SERVICE"}[i]
+		var actor string
+		if err = pool.QueryRow(ctx, `SELECT id::text FROM users WHERE organisation_id=$1 ORDER BY id LIMIT 1`, o).Scan(&actor); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = pool.Exec(ctx, `INSERT INTO maintenance_services(organisation_id,drone_id,technician_id,summary,flight_time_seconds,battery_cycles,released_grounding,cost_minor,cost_currency) SELECT $1,id,$2,$3,0,0,false,1500,'EGP' FROM drones WHERE organisation_id=$1`, o, actor, marker); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = pool.Exec(ctx, `INSERT INTO maintenance_alerts(organisation_id,drone_id,code,severity,message) SELECT $1,id,'manual:'||$2,'warning',$2 FROM drones WHERE organisation_id=$1`, o, marker); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = pool.Exec(ctx, `INSERT INTO battery_retirements(organisation_id,drone_id,battery_serial,cycles_at_retirement,reason,retired_by) SELECT $1,id,$3,0,$3,$2 FROM drones WHERE organisation_id=$1`, o, actor, marker); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{"maintenance", "alerts", "battery-retirements"} {
+		for _, format := range []string{"csv", "pdf", "json"} {
+			path := "/reports/" + kind + "/" + format
+			w = req("GET", path, "", manager, 200)
+			if !strings.Contains(w.Body.String(), "LOCAL-SERVICE") || strings.Contains(w.Body.String(), "FOREIGN-SERVICE") {
+				t.Fatalf("report %s is missing local data or leaks another tenant", path)
+			}
+			req("GET", path, "", pilot, 403)
+		}
+	}
 	req("GET", "/reports/fleet/csv", "", pilot, 403)
 	req("GET", "/reports/fleet/csv", "", admin, 403)
 	req("GET", "/reports/fleet/csv", "", other, 200)

@@ -10,19 +10,12 @@ import (
 )
 
 var ErrKind = errors.New("Unknown report type")
-var ErrUnavailable = errors.New("Maintenance service history is not available in this build")
 var ErrTooLarge = errors.New("Report exceeds 5000 records; contact your administrator")
 var ErrForbidden = errors.New("Report access is forbidden")
 
-// MaintenanceReader is the integration point for the maintenance team's actual service records.
-// It must filter by the authenticated organisation and honor the requested row limit.
-type MaintenanceReader interface {
-	Report(context.Context, string, int) (Table, error)
-}
 type Store struct {
-	Pool        *pgxpool.Pool
-	Freshness   time.Duration
-	Maintenance MaintenanceReader
+	Pool      *pgxpool.Pool
+	Freshness time.Duration
 }
 
 const maxRows = 5000
@@ -32,16 +25,6 @@ func (s Store) Read(ctx context.Context, user auth.User, kind string) (Table, er
 		return Table{}, ErrForbidden
 	}
 	org := *user.OrganisationID
-	if kind == "maintenance" {
-		if s.Maintenance == nil {
-			return Table{}, ErrUnavailable
-		}
-		t, err := s.Maintenance.Report(ctx, org, maxRows+1)
-		if len(t.Rows) > maxRows {
-			return Table{}, ErrTooLarge
-		}
-		return t, err
-	}
 	var t Table
 	var query string
 	args := []any{org, maxRows + 1}
@@ -57,6 +40,15 @@ func (s Store) Read(ctx context.Context, user auth.User, kind string) (Table, er
 		}
 		args = append(args, time.Now().Add(-f))
 		query = `SELECT id::text,name,vendor,model,serial_number,CASE WHEN status<>'grounded' AND (last_telemetry_at IS NULL OR last_telemetry_at<$3) THEN 'unknown' ELSE status END,flight_time_seconds::text,battery_cycles::text,COALESCE(array_to_string(fault_flags,', '),''),COALESCE(to_char(last_telemetry_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),'') FROM drones WHERE organisation_id=$1 ORDER BY id LIMIT $2`
+	case "maintenance":
+		t = Table{Title: "Maintenance service history", Headers: []string{"Service ID", "Drone ID", "Technician ID", "Summary", "Flight seconds", "Battery cycles", "Resolved issue IDs", "Grounding released", "Cost minor units", "Currency", "Created UTC"}}
+		query = `SELECT id::text,drone_id::text,technician_id::text,summary,flight_time_seconds::text,battery_cycles::text,COALESCE(array_to_string(resolved_issue_ids,', '),''),released_grounding::text,COALESCE(cost_minor::text,''),COALESCE(cost_currency,''),to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM maintenance_services WHERE organisation_id=$1 ORDER BY created_at,id LIMIT $2`
+	case "alerts":
+		t = Table{Title: "Maintenance alerts", Headers: []string{"Alert ID", "Drone ID", "Code", "Severity", "Message", "Status", "Escalation level", "Acknowledged by", "Acknowledged UTC", "Resolved UTC", "Created UTC"}}
+		query = `SELECT id::text,drone_id::text,code,severity,message,status,escalation_level::text,COALESCE(acknowledged_by::text,''),COALESCE(to_char(acknowledged_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),''),COALESCE(to_char(resolved_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),''),to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM maintenance_alerts WHERE organisation_id=$1 ORDER BY created_at,id LIMIT $2`
+	case "battery-retirements":
+		t = Table{Title: "Battery retirement records", Headers: []string{"Record ID", "Drone ID", "Battery serial", "Cycles at retirement", "Rated cycles", "Reason", "Retired by", "Retired UTC"}}
+		query = `SELECT id::text,drone_id::text,battery_serial,cycles_at_retirement::text,COALESCE(rated_cycles::text,''),reason,retired_by::text,to_char(retired_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM battery_retirements WHERE organisation_id=$1 ORDER BY retired_at,id LIMIT $2`
 	case "missions":
 		t = Table{Title: "Mission report", Headers: []string{"Mission ID", "Drone ID", "Pilot ID", "Location", "Start UTC", "End UTC", "Near populated area", "Safety rationale", "Safety acknowledged", "Cancelled UTC"}}
 		query = `SELECT id::text,drone_id::text,pilot_id::text,location,to_char(starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),to_char(ends_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),near_populated_area::text,COALESCE(safety_rationale,''),safety_acknowledged::text,COALESCE(to_char(cancelled_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),'') FROM missions WHERE organisation_id=$1 ORDER BY starts_at,id LIMIT $2`

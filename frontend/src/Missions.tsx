@@ -208,7 +208,7 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
     const drone = String(fields.get('drone_id') || mission?.drone_id || '');
     const pilot = user.role === 'pilot' ? user.id : String(fields.get('pilot_id') || '');
     if (!starts || !ends || !drone || !pilot || Date.parse(starts) >= Date.parse(ends)) {
-      setError('Select an aircraft, pilot, and valid time window before finding alternatives.'); return;
+      setError(t('team_ui_58')); return;
     }
     const query = new URLSearchParams({ drone_id: drone, pilot_id: pilot, starts_at: starts, ends_at: ends });
     if (mission) query.set('mission_id', mission.id);
@@ -216,7 +216,7 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
     try {
       const result = await apiRequest<{ drones: Option[]; pilot_available: boolean }>(`/missions/alternatives?${query}`);
       setAlternatives(result.drones);
-      setSuggestionNote(result.pilot_available ? 'Suggestions have fresh available status and no open maintenance alerts or overlapping bookings. Manufacturer and model may differ; verify that the aircraft can perform the mission. Availability is checked again when saving.' : 'This pilot is unavailable for the selected time. Choose another pilot or time before changing aircraft.');
+      setSuggestionNote(result.pilot_available ? t('team_ui_59') : t('team_ui_60'));
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   }
 
@@ -268,7 +268,7 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
 
   return (
     <form ref={formRef} onChange={() => { setAlternatives(null); setSuggestionNote(''); }} className="panel mission-editor" aria-labelledby="mission-form-title" onSubmit={submit} aria-busy={busy}>
-      <h4 id="mission-form-title" ref={headingRef} tabIndex={-1}>{mission ? 'Edit mission' : 'Schedule a mission'}</h4>
+      <h4 id="mission-form-title" ref={headingRef} tabIndex={-1}>{mission ? t('team_ui_63') : t('team_ui_64')}</h4>
       {!canSchedule && <p role="status">{t("scheduling_requires_a_registered_aircraft_th_c40115d")}</p>}
       <fieldset disabled={busy} className="mission-fields">
         <label>{t("aircraft_8be95cf")}<select name="drone_id" required defaultValue={mission?.drone_id ?? ''}>
@@ -301,14 +301,14 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
             <input name="safety_acknowledged" type="checkbox" required defaultChecked={mission?.safety_acknowledged} />{t("i_acknowledge_the_safety_requirements_for_op_80749e3")}</label>
         </>}
       </fieldset>
-      <button type="button" className="secondary" disabled={busy} onClick={() => void suggest()}>Find alternate aircraft</button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void suggest()}>{t('team_ui_61')}</button>
       {suggestionNote && <p role="status">{suggestionNote}</p>}
       {alternatives && <ul>{alternatives.map(option => <li key={option.id}><button type="button" className="text-button" disabled={busy} onClick={() => {
         const select = formRef.current?.elements.namedItem('drone_id') as HTMLSelectElement | null;
         if (select) select.value = option.id;
-        setAlternatives(null); setSuggestionNote(`Selected ${option.name}. Save the mission to confirm the booking.`);
+        setAlternatives(null); setSuggestionNote(t('mission_selected', {name: option.name}));
       }}>{option.name}</button></li>)}</ul>}
-      {alternatives?.length === 0 && <p>No matching alternate aircraft are available.</p>}
+      {alternatives?.length === 0 && <p>{t('team_ui_62')}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row-actions">
         <button type="submit" disabled={busy || !canSchedule}>{busy ? t("saving_56a2285") : mission ? t("save_changes_179359b") : t("schedule_mission_491a530")}</button>

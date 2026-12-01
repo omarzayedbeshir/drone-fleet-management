@@ -12,7 +12,7 @@ import (
 func registerReports(mux *http.ServeMux, a *authHandler, s *reports.Store) {
 	mux.HandleFunc("GET /api/v1/reports/{kind}/{format}", a.authenticated(func(w http.ResponseWriter, r *http.Request) {
 		kind, format := r.PathValue("kind"), r.PathValue("format")
-		if r.URL.RawQuery != "" || format != "csv" && format != "pdf" {
+		if r.URL.RawQuery != "" || format != "csv" && format != "pdf" && format != "json" {
 			writeError(w, 400, "Invalid report format or query")
 			return
 		}
@@ -21,8 +21,6 @@ func registerReports(mux *http.ServeMux, a *authHandler, s *reports.Store) {
 			switch {
 			case errors.Is(err, reports.ErrKind):
 				writeError(w, 400, err.Error())
-			case errors.Is(err, reports.ErrUnavailable):
-				writeError(w, 501, err.Error())
 			case errors.Is(err, reports.ErrTooLarge):
 				writeError(w, 422, err.Error())
 			case errors.Is(err, reports.ErrForbidden):
@@ -31,6 +29,13 @@ func registerReports(mux *http.ServeMux, a *authHandler, s *reports.Store) {
 				slog.Error("Report read failed", "error", err)
 				writeError(w, 503, "Reporting is temporarily unavailable")
 			}
+			return
+		}
+		if format == "json" {
+			if t.Rows == nil {
+				t.Rows = [][]string{}
+			}
+			writeJSON(w, 200, t)
 			return
 		}
 		var data []byte

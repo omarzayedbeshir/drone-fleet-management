@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/aipolicy"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/flightsummary"
 )
@@ -55,7 +56,8 @@ func TestFlightSummaryIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	service := &flightsummary.Service{Reader: flightsummary.PostgresReader{Pool: pool}}
+	policy := aipolicy.Store{Pool: pool}
+	service := &flightsummary.Service{Reader: flightsummary.PostgresReader{Pool: pool}, AIEnabled: policy.Enabled}
 	token, err := auth.NewToken()
 	if err != nil {
 		t.Fatal(err)
@@ -100,4 +102,16 @@ func TestFlightSummaryIntegration(t *testing.T) {
 	if fallback.Status != "ai_not_configured" || fallback.Facts != facts.Facts || fallback.Narrative != facts.Narrative {
 		t.Fatalf("expected fallback to computed facts: %+v", fallback)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE organisations SET ai_enabled=false WHERE id=$1`, org); err != nil {
+		t.Fatal(err)
+	}
+	service.Writer = summaryNarrator(func(context.Context, flightsummary.Facts) (string, error) {
+		t.Error("opted out summary reached provider")
+		return "unexpected", nil
+	})
+	optedOut := request(auth.FleetManager, `{"day":"`+day.Format(time.DateOnly)+`","use_ai":true}`, 200)
+	if optedOut.Status != "facts_only" {
+		t.Fatalf("expected facts only: %+v", optedOut)
+	}
+
 }

@@ -1289,6 +1289,58 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/ai-settings:
+    get:
+      operationId: getOrganisationAISettings
+      x-implementation-status: implemented
+      x-allowed-roles: [fleet_manager]
+      responses:
+        '200':
+          description: Organisation external AI preference
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                additionalProperties: false
+                properties:
+                  enabled:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    put:
+      operationId: setOrganisationAISettings
+      description: Opt out of future external AI calls. Factual summaries remain available.
+      x-implementation-status: implemented
+      x-allowed-roles: [fleet_manager]
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '204':
+          description: Preference saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/v1/fleet-qa:
     post:
       operationId: askFleetQuestion
@@ -1807,6 +1859,24 @@ paths:
               schema:
                 type: string
                 format: binary
+            application/json:
+              schema:
+                type: object
+                required: [title, headers, rows]
+                additionalProperties: false
+                properties:
+                  title:
+                    type: string
+                  headers:
+                    type: array
+                    items:
+                      type: string
+                  rows:
+                    type: array
+                    items:
+                      type: array
+                      items:
+                        type: string
         '400':
           description: Invalid request
           content:
@@ -1832,14 +1902,8 @@ paths:
           content:
             application/json:
               schema: *id001
-        '501':
-          description: Maintenance service history unavailable
-          content:
-            application/json:
-              schema: *id001
       description: Only the authenticated tenant is used. Reports are limited to 5,000 rows. Maintenance
-        condition is not completed service history. Maintenance history is unavailable until the maintenance
-        reader is connected.
+        condition is distinct from completed service history. Alert and battery retirement history are also available.
       parameters:
       - name: kind
         in: path
@@ -1851,6 +1915,8 @@ paths:
           - missions
           - maintenance-condition
           - maintenance
+          - alerts
+          - battery-retirements
       - name: format
         in: path
         required: true
@@ -1859,6 +1925,7 @@ paths:
           enum:
           - csv
           - pdf
+          - json
   /api/v1/drones/{id}/maintenance:
     get:
       operationId: getDroneMaintenance
@@ -1974,8 +2041,6 @@ paths:
       - fleet_manager
       - maintenance_technician
       responses:
-        '200':
-          description: Request completed successfully.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1988,6 +2053,12 @@ paths:
           description: Maintenance service unavailable.
         '201':
           description: Resource created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceServiceInput'
       parameters:
       - name: id
         in: path
@@ -3458,6 +3529,7 @@ components:
           - insufficient_data
           - limit_reached
           - unavailable
+          - disabled
         answer:
           type: string
         resets_at:
@@ -3556,6 +3628,19 @@ components:
           uniqueItems: true
         release_grounding:
           type: boolean
+        cost_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 1000000000000
+          description: Cost in minor currency units; null means unknown.
+        cost_currency:
+          type:
+          - string
+          - 'null'
+          pattern: '^[A-Z]{3}$'
+          description: Three-letter currency code, paired with cost_minor.
     MaintenanceAlert:
       type: object
       additionalProperties: false
@@ -3708,6 +3793,19 @@ components:
             format: uuid
         released_grounding:
           type: boolean
+        cost_minor:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 1000000000000
+          description: Cost in minor currency units; null means unknown.
+        cost_currency:
+          type:
+          - string
+          - 'null'
+          pattern: '^[A-Z]{3}$'
+          description: Three-letter currency code, paired with cost_minor.
     MaintenanceNotification:
       type: object
       additionalProperties: false
@@ -3771,6 +3869,7 @@ components:
       - alerts
       - issues
       - services
+      - retirements
       properties:
         drone_id:
           type: string
@@ -3803,6 +3902,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MaintenanceService'
+        retirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatteryRetirement'
     AlternateAircraft:
       type: object
       additionalProperties: false

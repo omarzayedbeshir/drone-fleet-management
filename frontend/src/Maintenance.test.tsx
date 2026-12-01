@@ -17,7 +17,7 @@ it('reports a critical issue, reads notifications, and records inspected service
    return Response.json({ id: 'issue' }, { status: 201 });
   }
   if (path.endsWith('/maintenance/services')) {
-   expect(JSON.parse(String(options?.body))).toEqual({ summary: 'Replaced motor', resolve_issue_ids: ['issue'], release_grounding: true }); serviced = true;
+   expect(JSON.parse(String(options?.body))).toEqual({ summary: 'Replaced motor', resolve_issue_ids: ['issue'], release_grounding: true, cost_minor: 1500, cost_currency: 'EGP' }); serviced = true;
    return Response.json({ id: 'service' }, { status: 201 });
   }
   if (path.includes('/maintenance?')) return Response.json({ status: reported && !serviced ? 'grounded' : 'unknown', flight_time_seconds: 3600, battery_cycles: 5, due_seconds: null, battery_rated_cycles: null, battery_alert_fraction: 0.8, alerts: [],
@@ -34,6 +34,8 @@ it('reports a critical issue, reads notifications, and records inspected service
  await actor.click(await screen.findByRole('button', { name: 'Mark as read' }));
  await screen.findByText('Read');
  await actor.type(await screen.findByLabelText('Work performed and replaced parts'), 'Replaced motor');
+ await actor.type(screen.getByLabelText('Service cost in minor currency units (optional)'), '1500');
+ await actor.type(screen.getByLabelText('Currency code (e.g. EGP)'), 'EGP');
  await actor.click(screen.getByRole('checkbox', { name: 'Motor vibration' }));
  await actor.click(screen.getByLabelText('Release grounding after service'));
  await actor.click(screen.getByRole('button', { name: 'Record service' }));
@@ -72,3 +74,19 @@ it('keeps emergency acknowledgement separate from notification read status', asy
  expect(screen.getByRole('button', { name: 'Mark as read' })).toBeVisible();
  expect(screen.getByText('Grounded — new mission assignments are blocked.')).toBeVisible();
 });
+
+ it('records battery retirement and reloads the history', async () => {
+  let retired = false;
+  vi.stubGlobal('fetch', vi.fn(async (path: string, options?: RequestInit) => {
+   if (path.includes('/drones?')) return Response.json({ drones: [{ id: 'drone', name: 'Surveyor' }], pagination: { has_more: false } });
+   if (path.includes('/notifications?')) return Response.json({ notifications: [] });
+   if (path.endsWith('/battery-retirements')) { expect(JSON.parse(String(options?.body))).toEqual({battery_serial:'BAT-123',reason:'Recycled safely'}); retired=true; return Response.json({}, {status:201}); }
+   return Response.json({status:'available',flight_time_seconds:0,battery_cycles:10,due_seconds:null,battery_rated_cycles:null,battery_alert_fraction:0.8,alerts:[],issues:[],services:[],retirements:retired?[{id:'retired',battery_serial:'BAT-123',reason:'Recycled safely',retired_at:'2026-11-30T12:00:00Z',cycles_at_retirement:10}]:[]});
+  }));
+  const actor=userEvent.setup(); render(<Maintenance user={user} />);
+  await actor.selectOptions(await screen.findByLabelText('Aircraft for maintenance'), await screen.findByRole('option',{name:'Surveyor'}));
+  await actor.type(await screen.findByLabelText('Battery serial number'),'BAT-123');
+  await actor.type(screen.getByLabelText('Retirement or disposal reason'),'Recycled safely');
+  await actor.click(screen.getByRole('button',{name:'Record retirement'}));
+  await screen.findByText('BAT-123 · Recycled safely');
+ });
