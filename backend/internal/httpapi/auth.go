@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/administration"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/audit"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/connectors"
@@ -20,6 +21,7 @@ import (
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/flightsummary"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/maintenance"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/missions"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/reports"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -27,6 +29,8 @@ import (
 const cookieName = "aerosync_session"
 
 type AuthConfig struct {
+	Reports                *reports.Store
+	Administration         *administration.Store
 	ScheduledFlightSummary *flightsummary.PostgresSchedule
 	FleetQA                *fleetqa.Service
 	FlightSummary          *flightsummary.Service

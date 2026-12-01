@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/administration"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/anthropic"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/audit"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/auth"
@@ -24,6 +25,7 @@ import (
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/httpapi"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/maintenance"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/missions"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/reports"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
 )
 
@@ -77,8 +79,14 @@ func run() error {
 		flightSummary.Writer = flightsummary.AnthropicWriter{APIKey: key, Model: model}
 		fleetQA.Model = anthropic.Client{APIKey: key, Model: model}
 	}
+	var invitationMailer *administration.Mailer
+	if address := os.Getenv("INVITATION_SMTP_ADDRESS"); address != "" {
+		invitationMailer = &administration.Mailer{Address: address, Username: os.Getenv("INVITATION_SMTP_USERNAME"), Password: os.Getenv("INVITATION_SMTP_PASSWORD"), From: os.Getenv("INVITATION_SMTP_FROM"), PublicOrigin: os.Getenv("APP_ORIGIN")}
+	}
 	handler, err := httpapi.NewAuthenticatedHandler(httpapi.AuthConfig{
-		Store: &auth.PostgresStore{Pool: pool}, Registry: &drones.PostgresStore{Pool: pool, Recorder: audit.PostgresRecorder{}, Freshness: freshness}, Telemetry: &telemetry.PostgresStore{Pool: pool}, Connectors: connectorStore, Origin: os.Getenv("APP_ORIGIN"), SecureCookies: secure,
+		Administration: &administration.Store{Pool: pool, Mailer: invitationMailer},
+		Reports:        &reports.Store{Pool: pool, Freshness: freshness},
+		Store:          &auth.PostgresStore{Pool: pool}, Registry: &drones.PostgresStore{Pool: pool, Recorder: audit.PostgresRecorder{}, Freshness: freshness}, Telemetry: &telemetry.PostgresStore{Pool: pool}, Connectors: connectorStore, Origin: os.Getenv("APP_ORIGIN"), SecureCookies: secure,
 		FleetQA:                fleetQA,
 		ScheduledFlightSummary: summarySchedule,
 		FlightSummary:          flightSummary,
