@@ -239,6 +239,20 @@ form button { margin-top: 12px; }
 .admin-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; border-bottom: 1px solid #d5dbe1; padding: .75rem 0; }
 .admin-list li > div, .admin-list li > span { flex: 1 1 220px; overflow-wrap: anywhere; }
 .admin-list li p { margin: .25rem 0; }
+.admin-list li > .admin-user-controls { display: grid; grid-template-columns: minmax(220px, 1fr) 120px minmax(220px, auto); align-items: end; gap: .75rem; flex: 1 1 600px; }
+.admin-user-controls label { display: grid; gap: .3rem; }
+.admin-user-controls select, .admin-user-controls button { height: 40px; min-height: 40px; box-sizing: border-box; }
+.admin-user-save-placeholder { width: 120px; }
+@media (max-width: 760px) {
+  .admin-list li > .admin-user-controls { grid-template-columns: minmax(0, 1fr) 120px; }
+  .admin-user-controls label { grid-column: 1 / -1; }
+  .admin-user-save-placeholder { display: none; }
+}
+@media (max-width: 480px) {
+  .admin-list li > .admin-user-controls { grid-template-columns: minmax(0, 1fr); }
+  .admin-user-controls label { grid-column: auto; }
+  .admin-user-controls button { width: 100%; }
+}
 
 .language-switch { font-size: 13px; }
 [dir="rtl"] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif; }

@@ -236,6 +236,7 @@ export const ar: Record<keyof typeof en, string> = {
   "model_68c2cc7": "الطراز",
   "cancel_77dfd21": "إلغاء",
   "save_changes_179359b": "حفظ التغييرات",
+  "save_button_72bf1a": "حفظ",
   "register_aircraft_26f60fb": "تسجيل الطائرة",
   "remove_drone_90331d1": "إزالة الطائرة؟",
   "aircraft_details_a13e333": "بيانات الطائرة",

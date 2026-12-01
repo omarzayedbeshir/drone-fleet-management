@@ -235,6 +235,7 @@ export const en = {
   "model_68c2cc7": "Model",
   "cancel_77dfd21": "Cancel",
   "save_changes_179359b": "Save changes",
+  "save_button_72bf1a": "Save",
   "register_aircraft_26f60fb": "Register aircraft",
   "remove_drone_90331d1": "Remove drone?",
   "aircraft_details_a13e333": "Aircraft details",
