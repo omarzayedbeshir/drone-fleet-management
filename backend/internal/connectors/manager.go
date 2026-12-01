@@ -277,7 +277,11 @@ func BuildAdapter(b Binding, p Profile) (adapters.VendorAdapter, error) {
 	case "csv":
 		source, err = csvreplay.New(csvreplay.Config{Path: p.CSVPath, Vendor: p.Vendor, Speed: p.Speed})
 	case "dji":
-		source, err = dji.New(dji.Config{BaseURL: p.Endpoint, Credentials: credentials.EnvProvider{}, CredentialRef: p.CredentialRef, DeviceSerials: []string{b.Serial}})
+		var provider credentials.Provider
+		if provider, err = credentials.FromEnvironment(); err != nil {
+			return nil, err
+		}
+		source, err = dji.New(dji.Config{BaseURL: p.Endpoint, Credentials: provider, CredentialRef: p.CredentialRef, DeviceSerials: []string{b.Serial}})
 	default:
 		return nil, errors.New("unsupported source")
 	}
