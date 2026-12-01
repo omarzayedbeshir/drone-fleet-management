@@ -10,7 +10,7 @@ info:
 
     Cookie sessions expire after 30 minutes without an authenticated API request and after 24 hours absolutely. Password/role/organisation/active-status changes revoke sessions. Mutations require the exact configured Origin and reject cross-site fetch metadata. CORS is not enabled; use a same-origin frontend/API proxy. Production requires HTTPS and Secure cookies. API errors use JSON; framework-generated unmatched-route/method errors may be plain text and are outside the defined operations.
 
-    CSV/PDF export endpoints are not implemented. A DJI-format CSV adapter and mock-tested HTTP source feed the shared pipeline; live DJI compatibility remains unverified. The separate ArduPilot MAVLink adapter is verified against SITL and adds no REST routes. CSV is a test/fallback ingestion source, not a supported vendor. This draft alone does not establish full NFR-08 compliance.
+    CSV/PDF fleet, mission and maintenance-condition exports are implemented. Completed maintenance service history requires the maintenance module to supply its reader. A DJI-format CSV adapter and mock-tested HTTP source feed the shared pipeline; live DJI compatibility remains unverified. The separate ArduPilot MAVLink adapter is verified against SITL and adds no REST routes. CSV is a test/fallback ingestion source, not a supported vendor. This draft alone does not establish full NFR-08 compliance.
 servers:
 - url: http://localhost:5173
   description: Development frontend proxy; requires APP_ORIGIN=http://localhost:5173.
@@ -1304,6 +1304,480 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/organisations:
+    get:
+      operationId: listOrganisations
+      summary: List organisations
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - system_administrator
+      responses:
+        '200':
+          description: List organisations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id002
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    id: &id003
+                      type: string
+                      format: uuid
+                    name: &id004
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                  required:
+                  - id
+                  - name
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: &id001
+                type: object
+                additionalProperties: false
+                properties:
+                  error: &id014
+                    type: string
+                required:
+                - error
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+    post:
+      operationId: createOrganisation
+      summary: Create organisation and initial manager invitation
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - system_administrator
+      responses:
+        '201':
+          description: Create organisation and initial manager invitation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  organisation: *id002
+                  invitation: &id012
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      account: &id011
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          id: *id003
+                          name: *id004
+                          email: &id006
+                            type: string
+                            format: email
+                          role: &id007
+                            type: string
+                            enum:
+                            - fleet_manager
+                            - pilot
+                            - maintenance_technician
+                          is_active: &id005
+                            type: boolean
+                        required:
+                        - id
+                        - name
+                        - email
+                        - role
+                        - is_active
+                      invitation_token:
+                        type: string
+                        minLength: 43
+                        maxLength: 43
+                      email_sent: *id005
+                    required:
+                    - account
+                    - invitation_token
+                    - email_sent
+                required:
+                - organisation
+                - invitation
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+        '404': &id008
+          description: Not found in permitted scope
+          content:
+            application/json:
+              schema: *id001
+        '409': &id009
+          description: Record conflicts with current state
+          content:
+            application/json:
+              schema: *id001
+      description: Initial manager role is assigned server-side. An optional SMTP configuration
+        delivers the private invitation; the token is returned once for manual delivery
+        if needed.
+      parameters:
+      - &id010
+        $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: *id004
+                manager:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    name: *id004
+                    email: *id006
+                    role: *id007
+                  required:
+                  - name
+                  - email
+              required:
+              - name
+              - manager
+  /api/v1/organisations/{id}:
+    delete:
+      operationId: deleteOrganisation
+      summary: Permanently delete an organisation
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - system_administrator
+      responses:
+        '204':
+          description: Permanently delete an organisation
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+        '404': *id008
+        '409': *id009
+      description: Deletes organisation-owned records and sessions including tenant
+        audit history per retention exception.
+      parameters:
+      - *id010
+      - &id013
+        name: id
+        in: path
+        required: true
+        schema: *id003
+  /api/v1/users:
+    get:
+      operationId: listOrganisationUsers
+      summary: List own organisation users
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      responses:
+        '200':
+          description: List own organisation users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: *id011
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+    post:
+      operationId: inviteOrganisationUser
+      summary: Create and invite an organisation user
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      responses:
+        '201':
+          description: Create and invite an organisation user
+          content:
+            application/json:
+              schema: *id012
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+        '404': *id008
+        '409': *id009
+      parameters:
+      - *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: *id004
+                email: *id006
+                role: *id007
+              required:
+              - name
+              - email
+              - role
+  /api/v1/users/{id}:
+    patch:
+      operationId: updateOrganisationUser
+      summary: Change role or deactivate account
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      responses:
+        '200':
+          description: Change role or deactivate account
+          content:
+            application/json:
+              schema: *id011
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+        '404': *id008
+        '409': *id009
+      description: Self-demotion and deactivation are blocked. Cannot remove an active
+        pilot with an upcoming or ongoing mission. Role and active changes revoke sessions.
+      parameters:
+      - *id010
+      - *id013
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                role: *id007
+                is_active:
+                  const: false
+              required: []
+              minProperties: 1
+  /api/v1/auth/invitation:
+    post:
+      operationId: redeemAccountInvitation
+      summary: Activate account with a one-time invitation
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - anonymous
+      responses:
+        '204':
+          description: Activate account with a one-time invitation
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema: *id001
+      security: []
+      description: Invitation expires after 48 hours. Password must be 12–72 UTF-8 bytes.
+      parameters:
+      - *id010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                token:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                password:
+                  type: string
+                  minLength: 12
+                  maxLength: 72
+              required:
+              - token
+              - password
+  /api/v1/reports/{kind}/{format}:
+    get:
+      operationId: downloadOrganisationReport
+      summary: Download a tenant report
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      responses:
+        '200':
+          description: Report attachment
+          headers:
+            Content-Disposition:
+              schema: *id014
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema: *id001
+        '403':
+          description: Access or origin denied
+          content:
+            application/json:
+              schema: *id001
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema: *id001
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema: *id001
+        '422':
+          description: Report exceeds record limit
+          content:
+            application/json:
+              schema: *id001
+        '501':
+          description: Maintenance service history unavailable
+          content:
+            application/json:
+              schema: *id001
+      description: Only the authenticated tenant is used. Reports are limited to 5,000
+        rows. Maintenance condition is not completed service history. Maintenance history
+        is unavailable until the maintenance reader is connected.
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - fleet
+          - missions
+          - maintenance-condition
+          - maintenance
+      - name: format
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - csv
+          - pdf
 components:
   securitySchemes:
     SessionCookie:

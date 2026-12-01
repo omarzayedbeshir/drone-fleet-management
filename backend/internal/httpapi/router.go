@@ -49,6 +49,12 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/auth/logout", a.sameOrigin(a.logout))
 	mux.HandleFunc("GET /api/v1/auth/me", a.authenticated(a.me))
 	mux.HandleFunc("POST /api/v1/auth/password", a.sameOrigin(a.authenticated(a.changePassword)))
+	if config.Reports != nil {
+		registerReports(mux, a, config.Reports)
+	}
+	if config.Administration != nil {
+		registerAdministration(mux, a, config.Administration)
+	}
 	if config.Registry != nil {
 		registerDrones(mux, a, config.Registry)
 	}
