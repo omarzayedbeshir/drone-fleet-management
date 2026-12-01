@@ -135,6 +135,25 @@ func (s *PostgresStore) Save(ctx context.Context, user auth.User, id string, inp
 	defer tx.Rollback(ctx)
 
 	org := *user.OrganisationID
+	// Match grounding's drone-before-mission lock order. Read the old assignment,
+	// lock both aircraft deterministically, then verify it did not change.
+	oldDrone := input.DroneID
+	if id != "" {
+		if err := tx.QueryRow(ctx, `SELECT drone_id::text FROM missions WHERE organisation_id=$1 AND id=$2 AND ($3::uuid IS NULL OR pilot_id=$3)`, org, id, pilotScope(user)).Scan(&oldDrone); err != nil {
+			return Mission{}, translate(err)
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT id FROM drones WHERE organisation_id=$1 AND id IN ($2::uuid,$3::uuid) ORDER BY id FOR SHARE`, org, oldDrone, input.DroneID)
+	if err != nil {
+		return Mission{}, err
+	}
+	for rows.Next() {
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return Mission{}, err
+	}
 	args := []any{org, input.DroneID, input.PilotID, input.Location, input.StartsAt, input.EndsAt,
 		input.NearPopulatedArea, input.SafetyRationale, input.SafetyAcknowledged}
 	var before *Mission
@@ -152,6 +171,9 @@ func (s *PostgresStore) Save(ctx context.Context, user auth.User, id string, inp
 		}
 		if existing.CancelledAt != nil {
 			return Mission{}, ErrCancelled
+		}
+		if existing.DroneID != oldDrone {
+			return Mission{}, Error("Mission assignment changed; reload before editing")
 		}
 		before, action = &existing, audit.Updated
 		args = append(args, id)

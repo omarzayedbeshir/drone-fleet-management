@@ -2305,6 +2305,71 @@ paths:
           type: string
           format: uuid
       - $ref: '#/components/parameters/Origin'
+  /api/v1/missions/alternatives:
+    get:
+      operationId: suggestAlternateAircraft
+      tags:
+      - Missions
+      summary: Suggest up to 20 aircraft across manufacturers and models with fresh available status,
+        no open maintenance alerts, and no overlapping bookings. Pilot conflicts return pilot_available
+        false. An editable mission_id excludes that mission from conflict checks. Suggestions reserve
+        nothing; Save rechecks booking and grounding.
+      description: Suggest up to 20 aircraft across manufacturers and models with fresh available status,
+        no open maintenance alerts, and no overlapping bookings. Pilot conflicts return pilot_available
+        false. An editable mission_id excludes that mission from conflict checks. Suggestions reserve
+        nothing; Save rechecks booking and grounding.
+      x-implementation-status: implemented
+      x-allowed-roles:
+      - fleet_manager
+      - pilot
+      parameters:
+      - in: query
+        name: drone_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: pilot_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mission_id
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: starts_at
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: ends_at
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlternateAircraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     SessionCookie:
