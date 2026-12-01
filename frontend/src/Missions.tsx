@@ -1,3 +1,4 @@
+import { t } from './locales';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest, type User } from './api';
 import { statusLabels, type DroneStatus } from './drones';
@@ -41,7 +42,7 @@ function timeFromInput(value: string, original?: string) {
 }
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : 'Please try again.';
+  return error instanceof Error ? error.message : t("please_try_again_83a6fd7");
 }
 
 export function Missions({ user }: { user: User }) {
@@ -100,7 +101,7 @@ export function Missions({ user }: { user: User }) {
     setActionError('');
     try {
       await apiRequest(`/missions/${cancelling.id}/cancel`, { method: 'POST' });
-      updated('Mission cancelled.');
+      updated(t("mission_cancelled_5e76559"));
     } catch (error) {
       setActionError(message(error));
     } finally {
@@ -116,14 +117,14 @@ export function Missions({ user }: { user: User }) {
     <section className="registry mission-screen" aria-labelledby="missions-heading">
       <div className="registry-heading">
         <div>
-          <h3 id="missions-heading">{user.role === 'pilot' ? 'My missions' : 'Missions'}</h3>
-          <p>Schedule flights and review current and past assignments. Times are shown in {timeZone}.</p>
+          <h3 id="missions-heading">{user.role === 'pilot' ? t("my_missions_a21942d") : t("missions_323ea30")}</h3>
+          <p>{t("schedule_flights_and_review_current_and_past_030f156")}{timeZone}{t("text_3a52ce7")}</p>
         </div>
         <div className="registry-actions">
           <button className="secondary" disabled={loading || busy || Boolean(editor || cancelling)}
-            onClick={() => setRefresh(value => value + 1)}>Refresh</button>
+            onClick={() => setRefresh(value => value + 1)}>{t("refresh_56e3bad")}</button>
           {!editor && !cancelling && <button disabled={loading || !options}
-            onClick={() => { setNotice(''); setEditor('new'); }}>Schedule mission</button>}
+            onClick={() => { setNotice(''); setEditor('new'); }}>{t("schedule_mission_491a530")}</button>}
         </div>
       </div>
       {notice && <p className="success" role="status">{notice}</p>}
@@ -131,59 +132,59 @@ export function Missions({ user }: { user: User }) {
         <MissionForm headingRef={editorHeading} user={user} options={options} mission={editor === 'new' ? undefined : editor}
           onClose={() => setEditor(null)} onSave={() => {
             if (editor === 'new') setOffset(0);
-            updated(editor === 'new' ? 'Mission scheduled.' : 'Mission updated.');
+            updated(editor === 'new' ? t("mission_scheduled_b1f82d7") : t("mission_updated_b2f711a"));
           }} />
       )}
       {cancelling && (
         <section className="panel mission-editor" aria-labelledby="cancel-mission-title">
-          <h4 id="cancel-mission-title" ref={cancelHeading} tabIndex={-1}>Cancel mission at {cancelling.location}?</h4>
-          <p>The aircraft and pilot will be free to book during this time.</p>
+          <h4 id="cancel-mission-title" ref={cancelHeading} tabIndex={-1}>{t("cancel_mission_at_6d546fe")}{cancelling.location}{t("text_5bab61e")}</h4>
+          <p>{t("the_aircraft_and_pilot_will_be_free_to_book__3a462b7")}</p>
           {actionError && <p className="error" role="alert">{actionError}</p>}
           <div className="row-actions">
-            <button className="danger" disabled={busy} onClick={cancelMission}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button>
-            <button className="secondary" disabled={busy} onClick={() => setCancelling(null)}>Keep mission</button>
+            <button className="danger" disabled={busy} onClick={cancelMission}>{busy ? t("cancelling_cee1848") : t("confirm_cancellation_90977a5")}</button>
+            <button className="secondary" disabled={busy} onClick={() => setCancelling(null)}>{t("keep_mission_df24c35")}</button>
           </div>
         </section>
       )}
-      {loading ? <p role="status">Loading missions…</p> :
+      {loading ? <p role="status">{t("loading_missions_c120ea8")}</p> :
         loadError ? <p role="alert" className="error">{loadError}</p> :
         page && <div className="registry-content">
-          {page.missions.length === 0 ? <p className="registry-state">No missions to show.</p> :
-            <div className="mission-table-wrap" tabIndex={0} role="region" aria-label="Mission schedule">
+          {page.missions.length === 0 ? <p className="registry-state">{t("no_missions_to_show_2e9d115")}</p> :
+            <div className="mission-table-wrap" tabIndex={0} role="region" aria-label={t("mission_schedule_b808cea")}>
               <table className="mission-table">
-                <thead><tr><th scope="col">Location and time</th><th scope="col">Aircraft</th>
-                  <th scope="col">Pilot</th><th scope="col">Mission status</th><th scope="col">Actions</th></tr></thead>
+                <thead><tr><th scope="col">{t("location_and_time_df785be")}</th><th scope="col">{t("aircraft_8be95cf")}</th>
+                  <th scope="col">{t("pilot_3c76967")}</th><th scope="col">{t("mission_status_be58e48")}</th><th scope="col">{t("actions_c3cd636")}</th></tr></thead>
                 <tbody>{page.missions.map(mission => (
                   <tr key={mission.id}>
                     <th scope="row">
                       {mission.location}
                       <span>{dateFormat.formatRange(new Date(mission.starts_at), new Date(mission.ends_at))}</span>
-                      {mission.near_populated_area && <span>Near a populated area</span>}
+                      {mission.near_populated_area && <span>{t("near_a_populated_area_58888a2")}</span>}
                     </th>
                     <td>{droneNames.get(mission.drone_id) ?? mission.drone_id}
                       <span className={`status-badge status-${mission.drone_status}`}>{statusLabels[mission.drone_status]}</span>
                     </td>
                     <td>{pilotNames.get(mission.pilot_id) ?? mission.pilot_id}</td>
-                    <td>{mission.cancelled_at ? 'Cancelled' : Date.parse(mission.ends_at) <= Date.now() ? 'Past' :
-                      Date.parse(mission.starts_at) <= Date.now() ? 'In progress' : 'Scheduled'}</td>
+                    <td>{mission.cancelled_at ? t("cancelled_a1bf92e") : Date.parse(mission.ends_at) <= Date.now() ? t("past_405c12f") :
+                      Date.parse(mission.starts_at) <= Date.now() ? t("in_progress_b6bd42e") : t("scheduled_1cd1bda")}</td>
                     <td>{!mission.cancelled_at && <div className="row-actions">
                       <button className="text-button" disabled={Boolean(editor || cancelling)}
-                        aria-label={`Edit mission at ${mission.location}`}
-                        onClick={() => { setNotice(''); setEditor(mission); }}>Edit</button>
+                        aria-label={t("edit_mission_at",{location:mission.location})}
+                        onClick={() => { setNotice(''); setEditor(mission); }}>{t("edit_5301648")}</button>
                       <button className="text-button danger-text" disabled={Boolean(editor || cancelling)}
-                        aria-label={`Cancel mission at ${mission.location}`}
-                        onClick={() => { setNotice(''); setActionError(''); setCancelling(mission); }}>Cancel</button>
+                        aria-label={t("cancel_mission_at",{location:mission.location})}
+                        onClick={() => { setNotice(''); setActionError(''); setCancelling(mission); }}>{t("cancel_77dfd21")}</button>
                     </div>}</td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>}
-          {(offset > 0 || page.pagination.has_more) && <nav className="mission-pagination" aria-label="Mission pages">
+          {(offset > 0 || page.pagination.has_more) && <nav className="mission-pagination" aria-label={t("mission_pages_1dd252d")}>
             <button className="secondary" disabled={offset === 0 || Boolean(editor || cancelling)}
-              onClick={() => setOffset(value => value - pageSize)}>Previous</button>
-            <span>Page {offset / pageSize + 1}</span>
+              onClick={() => setOffset(value => value - pageSize)}>{t("previous_50f9428")}</button>
+            <span>{t("page_108d9ea")}{offset / pageSize + 1}</span>
             <button className="secondary" disabled={!page.pagination.has_more || Boolean(editor || cancelling)}
-              onClick={() => setOffset(value => value + pageSize)}>Next</button>
+              onClick={() => setOffset(value => value + pageSize)}>{t("next_bc98198")}</button>
           </nav>}
         </div>}
     </section>
@@ -233,13 +234,13 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
     const starts = timeFromInput(String(data.get('starts_at')), mission?.starts_at);
     const ends = timeFromInput(String(data.get('ends_at')), mission?.ends_at);
     if (!starts || !ends || Date.parse(ends) <= Date.parse(starts)) {
-      setError('The end time must be after the start time.');
+      setError(t("the_end_time_must_be_after_the_start_time_50ec09e"));
       return;
     }
     const droneID = data.get('drone_id');
     const pilotID = isPilot ? user.id : data.get('pilot_id');
     if (!droneID || !pilotID) {
-      setError('Select an eligible aircraft and pilot.');
+      setError(t("select_an_eligible_aircraft_and_pilot_48d2deb"));
       return;
     }
     const body: MissionInput = {
@@ -268,46 +269,36 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
   return (
     <form ref={formRef} onChange={() => { setAlternatives(null); setSuggestionNote(''); }} className="panel mission-editor" aria-labelledby="mission-form-title" onSubmit={submit} aria-busy={busy}>
       <h4 id="mission-form-title" ref={headingRef} tabIndex={-1}>{mission ? 'Edit mission' : 'Schedule a mission'}</h4>
-      {!canSchedule && <p role="status">Scheduling requires a registered aircraft that can be assigned and an active pilot.</p>}
+      {!canSchedule && <p role="status">{t("scheduling_requires_a_registered_aircraft_th_c40115d")}</p>}
       <fieldset disabled={busy} className="mission-fields">
-        <label>Aircraft
-          <select name="drone_id" required defaultValue={mission?.drone_id ?? ''}>
-            <option value="">Select an aircraft</option>
+        <label>{t("aircraft_8be95cf")}<select name="drone_id" required defaultValue={mission?.drone_id ?? ''}>
+            <option value="">{t("select_an_aircraft_442c13e")}</option>
             {options.drones.map(option => <option key={option.id} value={option.id} disabled={!option.eligible}>
-              {option.name}{option.eligible ? '' : ' · Grounded'}
+              {option.name}{option.eligible ? '' : t("grounded_9660058")}
             </option>)}
           </select>
         </label>
-        {isPilot ? <label>Pilot<input value={user.name} readOnly /></label> :
-          <label>Pilot
-            <select name="pilot_id" required defaultValue={mission?.pilot_id ?? ''}>
-              <option value="">Select a pilot</option>
+        {isPilot ? <label>{t("pilot_3c76967")}<input value={user.name} readOnly /></label> :
+          <label>{t("pilot_3c76967")}<select name="pilot_id" required defaultValue={mission?.pilot_id ?? ''}>
+              <option value="">{t("select_a_pilot_e9dc865")}</option>
               {options.pilots.map(option => <option key={option.id} value={option.id} disabled={!option.eligible}>
-                {option.name}{option.eligible ? '' : ' · Ineligible'}
+                {option.name}{option.eligible ? '' : t("ineligible_906a39d")}
               </option>)}
             </select>
           </label>}
-        <label className="mission-wide">Location
-          <input name="location" required maxLength={500} defaultValue={mission?.location} />
+        <label className="mission-wide">{t("location_d219c68")}<input name="location" required maxLength={500} defaultValue={mission?.location} />
         </label>
-        <label>Start time
-          <input name="starts_at" type="datetime-local" step="0.001" required defaultValue={mission && localInput(mission.starts_at)} />
+        <label>{t("start_time_88d8206")}<input name="starts_at" type="datetime-local" step="0.001" required defaultValue={mission && localInput(mission.starts_at)} />
         </label>
-        <label>End time
-          <input name="ends_at" type="datetime-local" step="0.001" required defaultValue={mission && localInput(mission.ends_at)} />
+        <label>{t("end_time_cd7800d")}<input name="ends_at" type="datetime-local" step="0.001" required defaultValue={mission && localInput(mission.ends_at)} />
         </label>
         <label className="mission-wide mission-checkbox">
-          <input type="checkbox" checked={flagged} onChange={event => setFlagged(event.target.checked)} />
-          Near a populated area
-        </label>
+          <input type="checkbox" checked={flagged} onChange={event => setFlagged(event.target.checked)} />{t("near_a_populated_area_58888a2")}</label>
         {flagged && <>
-          <label className="mission-wide">Safety rationale
-            <textarea name="safety_rationale" required maxLength={2000} rows={3} defaultValue={mission?.safety_rationale ?? ''} />
+          <label className="mission-wide">{t("safety_rationale_2abc350")}<textarea name="safety_rationale" required maxLength={2000} rows={3} defaultValue={mission?.safety_rationale ?? ''} />
           </label>
           <label className="mission-wide mission-checkbox">
-            <input name="safety_acknowledged" type="checkbox" required defaultChecked={mission?.safety_acknowledged} />
-            I acknowledge the safety requirements for operating near a populated area.
-          </label>
+            <input name="safety_acknowledged" type="checkbox" required defaultChecked={mission?.safety_acknowledged} />{t("i_acknowledge_the_safety_requirements_for_op_80749e3")}</label>
         </>}
       </fieldset>
       <button type="button" className="secondary" disabled={busy} onClick={() => void suggest()}>Find alternate aircraft</button>
@@ -320,8 +311,8 @@ function MissionForm({ headingRef, user, options, mission, onClose, onSave }: {
       {alternatives?.length === 0 && <p>No matching alternate aircraft are available.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row-actions">
-        <button type="submit" disabled={busy || !canSchedule}>{busy ? 'Saving…' : mission ? 'Save changes' : 'Schedule mission'}</button>
-        <button className="secondary" type="button" disabled={busy} onClick={onClose}>Close form</button>
+        <button type="submit" disabled={busy || !canSchedule}>{busy ? t("saving_56a2285") : mission ? t("save_changes_179359b") : t("schedule_mission_491a530")}</button>
+        <button className="secondary" type="button" disabled={busy} onClick={onClose}>{t("close_form_56adc80")}</button>
       </div>
     </form>
   );

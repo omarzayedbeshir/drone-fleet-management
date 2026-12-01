@@ -261,14 +261,14 @@ func TestTelemetryIntegration(t *testing.T) {
 	assertProjection(600, 8, base.Add(5*time.Minute), "grounded")
 	status(request("POST", id, "", body("csv-one", base.Add(6*time.Minute), 700, 9, map[string]any{"source": "csv"}), manager), 201)
 	// Operational history prevents registry removal; audit and deletion roll back.
-	auditsBeforeDelete := count("audit_events")
+	auditEventsBeforeDelete := count("audit_events")
 	deleteRequest := httptest.NewRequest("DELETE", "/api/v1/drones/"+id, nil)
 	deleteRequest.Header.Set("Origin", "http://localhost:5173")
 	deleteRequest.AddCookie(manager)
 	deleted := httptest.NewRecorder()
 	handler.ServeHTTP(deleted, deleteRequest)
 	status(deleted, 409)
-	if count("audit_events") != auditsBeforeDelete {
+	if count("audit_events") != auditEventsBeforeDelete {
 		t.Fatal("failed deletion wrote an audit event")
 	}
 	for _, table := range []string{"telemetry_samples", "telemetry_receipts", "telemetry_rejections"} {
