@@ -7,6 +7,7 @@ import { DroneRegistry } from './DroneRegistry';
 import { FleetQA } from './FleetQA';
 import { FlightSummary } from './FlightSummary';
 import { Missions } from './Missions';
+import { Maintenance } from './Maintenance';
 import { AUTH_ACTIVITY_EVENT, AUTH_EXPIRED_EVENT, ApiError, request, type Role, type User } from './api';
 
 const roles: Record<Role, { label: string; description: string; areas: string[] }> = {
@@ -137,7 +138,8 @@ function Workspace({ user, signedOut }: { user: User; signedOut: (text: string) 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [area, setArea] = useState<'fleet' | 'missions' | 'audit' | 'summary' | 'qa' | 'organisations' | 'users' | 'reports'>('fleet');
+  const role = roles[user.role];
+  const [area, setArea] = useState<'fleet' | 'missions' | 'audit' | 'summary' | 'qa' | 'maintenance' | 'organisations' | 'users' | 'reports'>('fleet');
   const administrator = user.role === 'system_administrator';
   const canReviewAudit = administrator || user.role === 'fleet_manager';
   const canSchedule = user.role === 'fleet_manager' || user.role === 'pilot';
@@ -164,19 +166,21 @@ function Workspace({ user, signedOut }: { user: User; signedOut: (text: string) 
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {showPassword && <PasswordForm signedOut={signedOut} />}
-      {<nav className="workspace-nav" aria-label={t("operations_a1fdaa6")}>
+      <nav className="workspace-nav" aria-label={t("operations_a1fdaa6")}>
         <button className="secondary" aria-current={area === 'fleet' ? 'page' : undefined} onClick={() => setArea('fleet')}>{administrator ? t("overview_0efc2e6") : user.role === 'maintenance_technician' ? t("aircraft_condition_4205739") : t("fleet_e199151")}</button>
         {administrator && <button className="secondary" aria-current={area === 'organisations' ? 'page' : undefined} onClick={() => setArea('organisations')}>{t("organisation_administration_837ccdc")}</button>}
         {user.role === 'fleet_manager' && <button className="secondary" aria-current={area === 'users' ? 'page' : undefined} onClick={() => setArea('users')}>{t("user_administration_738d7ad")}</button>}
         {user.role === 'fleet_manager' && <button className="secondary" aria-current={area === 'reports' ? 'page' : undefined} onClick={() => setArea('reports')}>{t("reports_88bc3fe")}</button>}
+        {!administrator && <button className="secondary" aria-current={area === 'maintenance' ? 'page' : undefined} onClick={() => setArea('maintenance')}>{t("maintenance_alerts_f0a21d4")}</button>}
         {canSchedule && <button className="secondary" aria-current={area === 'missions' ? 'page' : undefined} onClick={() => setArea('missions')}>{t("missions_323ea30")}</button>}
         {user.role === 'fleet_manager' && <button className="secondary" aria-current={area === 'summary' ? 'page' : undefined} onClick={() => setArea('summary')}>{t("flight_summary_af9e3a4")}</button>}
         {user.role === 'fleet_manager' && <button className="secondary" aria-current={area === 'qa' ? 'page' : undefined} onClick={() => setArea('qa')}>{t("fleet_q_a_0e7baae")}</button>}
         {canReviewAudit && <button className="secondary" aria-current={area === 'audit' ? 'page' : undefined} onClick={() => setArea('audit')}>{t("audit_history_5714d2e")}</button>}
-      </nav>}
+      </nav>
       {administrator && area === 'organisations' ? <OrganisationAdmin key={user.id} /> :
       user.role === 'fleet_manager' && area === 'users' ? <UserAdmin key={user.id} user={user} /> :
       user.role === 'fleet_manager' && area === 'reports' ? <Reports /> :
+      !administrator && area === 'maintenance' ? <Maintenance key={user.id} user={user} /> :
       user.role === 'fleet_manager' && area === 'qa' ? <FleetQA key={user.id} /> :
       user.role === 'fleet_manager' && area === 'summary' ? <FlightSummary key={user.id} /> :
       canReviewAudit && area === 'audit' ? <AuditHistory key={user.id} administrator={administrator} /> : administrator ? <>

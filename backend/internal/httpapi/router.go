@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -78,6 +79,9 @@ func NewAuthenticatedHandler(config AuthConfig) (http.Handler, error) {
 		if cycleStore, ok := config.Telemetry.(telemetry.CycleBaselineStore); ok {
 			registerCycleBaselines(mux, a, cycleStore)
 		}
+	}
+	if config.Maintenance != nil {
+		registerMaintenance(mux, a, config.Maintenance)
 	}
 	if config.Connectors != nil {
 		registerConnectors(mux, a, config.Connectors)

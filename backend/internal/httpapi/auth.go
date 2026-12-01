@@ -19,6 +19,7 @@ import (
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/drones"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/fleetqa"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/flightsummary"
+	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/maintenance"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/missions"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/reports"
 	"github.com/omarzayedbeshir/drone-fleet-management/backend/internal/telemetry"
@@ -37,6 +38,7 @@ type AuthConfig struct {
 	Store                  auth.Store
 	Registry               drones.Store
 	Missions               missions.Store
+	Maintenance            *maintenance.Store
 	Telemetry              telemetry.Store
 	Connectors             connectors.Store
 	Origin                 string
